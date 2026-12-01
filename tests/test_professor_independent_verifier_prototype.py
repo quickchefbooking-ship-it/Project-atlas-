@@ -532,3 +532,88 @@ def test_supersession_flags_old_source_without_deleting_it():
     )
     assert result.superseded_source_ids == ("SRC-OLD",)
     assert result.mismatched_source_ids == ()
+
+
+
+# Provenance hardening regressions — 2026-12-01
+
+def test_malformed_publication_date_is_reported_without_freshness_threshold():
+    result = evaluate_source_provenance(
+        (SourceProvenance("SRC-A", "origin", "not-a-date", "primary"),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.invalid_publication_date_source_ids == ("SRC-A",)
+    assert result.missing_provenance_ids == ("SRC-A",)
+
+
+def test_future_publication_date_is_flagged_even_without_freshness_threshold():
+    result = evaluate_source_provenance(
+        (SourceProvenance("SRC-A", "origin", "2026-12-01", "primary"),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.stale_source_ids == ("SRC-A",)
+
+
+def test_conflicting_origins_and_authorities_are_reported():
+    result = evaluate_source_provenance(
+        (
+            SourceProvenance("SRC-A", "origin-one", "2026-11-20", "primary"),
+            SourceProvenance("SRC-A", "origin-two", "2026-11-20", "secondary"),
+        ),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+        known_authority_labels=("primary", "secondary"),
+    )
+    assert result.conflicting_origin_source_ids == ("SRC-A",)
+    assert result.conflicting_authority_source_ids == ("SRC-A",)
+    assert result.duplicate_source_ids == ("SRC-A",)
+
+
+def test_duplicate_expected_ids_are_treated_as_one_requirement():
+    result = evaluate_source_provenance(
+        (SourceProvenance("SRC-A", "origin", "2026-11-20", "primary"),),
+        expected_source_ids=("SRC-A", "SRC-A"),
+        as_of_date="2026-11-26",
+    )
+    assert result == type(result)()
+
+
+def test_as_of_date_must_be_valid_iso_date():
+    import pytest
+    with pytest.raises(ValueError, match="as_of_date must be a valid ISO date"):
+        evaluate_source_provenance(
+            (), expected_source_ids=(), as_of_date="26/11/2026"
+        )
+
+
+def test_supersession_chain_flags_each_superseded_record():
+    result = evaluate_source_provenance(
+        (
+            SourceProvenance("SRC-A", "origin", "2026-01-01", "primary"),
+            SourceProvenance("SRC-B", "origin", "2026-02-01", "primary",
+                             supersedes_source_id="SRC-A"),
+            SourceProvenance("SRC-C", "origin", "2026-03-01", "primary",
+                             supersedes_source_id="SRC-B"),
+        ),
+        expected_source_ids=("SRC-A", "SRC-B", "SRC-C"),
+        as_of_date="2026-11-26",
+    )
+    assert result.superseded_source_ids == ("SRC-A", "SRC-B")
+    assert result.supersession_cycle_source_ids == ()
+
+
+def test_supersession_cycle_is_reported_without_dropping_records():
+    result = evaluate_source_provenance(
+        (
+            SourceProvenance("SRC-A", "origin", "2026-01-01", "primary",
+                             supersedes_source_id="SRC-B"),
+            SourceProvenance("SRC-B", "origin", "2026-02-01", "primary",
+                             supersedes_source_id="SRC-A"),
+        ),
+        expected_source_ids=("SRC-A", "SRC-B"),
+        as_of_date="2026-11-26",
+    )
+    assert result.superseded_source_ids == ("SRC-A", "SRC-B")
+    assert result.supersession_cycle_source_ids == ("SRC-A", "SRC-B")

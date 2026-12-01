@@ -286,6 +286,11 @@ class ProvenanceResult:
     mismatched_source_ids: tuple[str, ...] = ()
     conflicting_date_source_ids: tuple[str, ...] = ()
     superseded_source_ids: tuple[str, ...] = ()
+    invalid_publication_date_source_ids: tuple[str, ...] = ()
+    conflicting_origin_source_ids: tuple[str, ...] = ()
+    conflicting_authority_source_ids: tuple[str, ...] = ()
+    duplicate_source_ids: tuple[str, ...] = ()
+    supersession_cycle_source_ids: tuple[str, ...] = ()
 
 
 def evaluate_source_provenance(
@@ -296,67 +301,121 @@ def evaluate_source_provenance(
     max_age_days: int | None = None,
     known_authority_labels: tuple[str, ...] = (),
 ) -> ProvenanceResult:
-    """Evaluate fixture metadata without authenticating or ranking its sources.
+    """Evaluate caller-supplied fixture metadata, without authenticating sources.
 
-    Freshness is checked only when the caller supplies max_age_days. Authority
-    is unknown only when labels are supplied and a record's label is absent
-    from that caller-defined vocabulary. Superseded records remain visible.
+    Dates are validated regardless of whether a freshness threshold is set.
+    Freshness is assessed only with an explicit non-negative max_age_days.
+    Authority labels are checked only against the caller's vocabulary.
+    Duplicate and conflicting records are reported, never silently collapsed.
+    Superseded records remain visible; cycles are reported explicitly.
     """
-    as_of = date.fromisoformat(as_of_date)
-    if max_age_days is not None and max_age_days < 0:
-        raise ValueError("max_age_days must be non-negative or None")
+    try:
+        as_of = date.fromisoformat(as_of_date)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("as_of_date must be a valid ISO date (YYYY-MM-DD)") from exc
+    if max_age_days is not None and (
+        not isinstance(max_age_days, int) or isinstance(max_age_days, bool)
+        or max_age_days < 0
+    ):
+        raise ValueError("max_age_days must be a non-negative integer or None")
 
     expected = set(expected_source_ids)
-    record_ids = {record.source_id for record in records}
     by_id: dict[str, list[SourceProvenance]] = {}
     for record in records:
         by_id.setdefault(record.source_id, []).append(record)
 
-    missing: list[str] = []
-    stale: list[str] = []
-    unknown_authority: list[str] = []
-    mismatched = sorted(record_ids.symmetric_difference(expected))
-    conflicting_dates: list[str] = []
+    record_ids = set(by_id)
+    missing: set[str] = set()
+    stale: set[str] = set()
+    unknown_authority: set[str] = set()
+    invalid_dates: set[str] = set()
+    conflicting_dates: set[str] = set()
+    conflicting_origins: set[str] = set()
+    conflicting_authorities: set[str] = set()
+    duplicates = {sid for sid, items in by_id.items() if len(items) > 1}
+    mismatched = record_ids.symmetric_difference(expected)
 
-    for source_id in sorted(expected):
+    for source_id in sorted(expected | record_ids):
         source_records = by_id.get(source_id, [])
         if not source_records:
-            missing.append(source_id)
+            missing.add(source_id)
             continue
+
         dates = {record.published_at for record in source_records if record.published_at}
+        origins = {record.origin for record in source_records if record.origin}
+        authorities = {
+            record.authority_label for record in source_records if record.authority_label
+        }
         if len(dates) > 1:
-            conflicting_dates.append(source_id)
+            conflicting_dates.add(source_id)
+        if len(origins) > 1:
+            conflicting_origins.add(source_id)
+        if len(authorities) > 1:
+            conflicting_authorities.add(source_id)
+
         for record in source_records:
             if not record.origin or not record.published_at or not record.authority_label:
-                if source_id not in missing:
-                    missing.append(source_id)
-            if record.published_at and max_age_days is not None:
+                missing.add(source_id)
+
+            published = None
+            if record.published_at:
                 try:
                     published = date.fromisoformat(record.published_at)
-                    age = (as_of - published).days
-                    if age < 0 or age > max_age_days:
-                        if source_id not in stale:
-                            stale.append(source_id)
-                except ValueError:
-                    if source_id not in missing:
-                        missing.append(source_id)
+                except (TypeError, ValueError):
+                    invalid_dates.add(source_id)
+                    missing.add(source_id)
+
+            if published is not None:
+                age = (as_of - published).days
+                if age < 0 or (max_age_days is not None and age > max_age_days):
+                    stale.add(source_id)
+
             if known_authority_labels and (
                 not record.authority_label
                 or record.authority_label not in known_authority_labels
             ):
-                if source_id not in unknown_authority:
-                    unknown_authority.append(source_id)
+                unknown_authority.add(source_id)
 
-    superseded = sorted({
-        record.supersedes_source_id
+    supersession_edges = {
+        (record.source_id, record.supersedes_source_id)
         for record in records
-        if record.supersedes_source_id and record.supersedes_source_id in record_ids
-    })
+        if record.supersedes_source_id in record_ids
+    }
+    superseded = {old_id for _, old_id in supersession_edges}
+
+    # Detect every node participating in a directed supersession cycle.
+    graph: dict[str, set[str]] = {}
+    for newer_id, older_id in supersession_edges:
+        graph.setdefault(newer_id, set()).add(older_id)
+    cycle_nodes: set[str] = set()
+    visiting: list[str] = []
+    visited: set[str] = set()
+
+    def visit(node: str) -> None:
+        if node in visiting:
+            cycle_nodes.update(visiting[visiting.index(node):])
+            return
+        if node in visited:
+            return
+        visiting.append(node)
+        for successor in graph.get(node, ()):
+            visit(successor)
+        visiting.pop()
+        visited.add(node)
+
+    for node in sorted(graph):
+        visit(node)
+
     return ProvenanceResult(
         missing_provenance_ids=tuple(sorted(missing)),
         stale_source_ids=tuple(sorted(stale)),
         unknown_authority_source_ids=tuple(sorted(unknown_authority)),
-        mismatched_source_ids=tuple(mismatched),
+        mismatched_source_ids=tuple(sorted(mismatched)),
         conflicting_date_source_ids=tuple(sorted(conflicting_dates)),
-        superseded_source_ids=tuple(superseded),
+        superseded_source_ids=tuple(sorted(superseded)),
+        invalid_publication_date_source_ids=tuple(sorted(invalid_dates)),
+        conflicting_origin_source_ids=tuple(sorted(conflicting_origins)),
+        conflicting_authority_source_ids=tuple(sorted(conflicting_authorities)),
+        duplicate_source_ids=tuple(sorted(duplicates)),
+        supersession_cycle_source_ids=tuple(sorted(cycle_nodes)),
     )
