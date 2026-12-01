@@ -291,6 +291,7 @@ class ProvenanceResult:
     conflicting_authority_source_ids: tuple[str, ...] = ()
     duplicate_source_ids: tuple[str, ...] = ()
     supersession_cycle_source_ids: tuple[str, ...] = ()
+    unresolved_supersession_target_source_ids: tuple[str, ...] = ()
 
 
 def evaluate_source_provenance(
@@ -309,9 +310,11 @@ def evaluate_source_provenance(
     Duplicate and conflicting records are reported, never silently collapsed.
     Superseded records remain visible; cycles are reported explicitly.
     """
+    if not isinstance(as_of_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", as_of_date):
+        raise ValueError("as_of_date must be a valid ISO date (YYYY-MM-DD)")
     try:
         as_of = date.fromisoformat(as_of_date)
-    except (TypeError, ValueError) as exc:
+    except ValueError as exc:
         raise ValueError("as_of_date must be a valid ISO date (YYYY-MM-DD)") from exc
     if max_age_days is not None and (
         not isinstance(max_age_days, int) or isinstance(max_age_days, bool)
@@ -359,11 +362,15 @@ def evaluate_source_provenance(
 
             published = None
             if record.published_at:
-                try:
-                    published = date.fromisoformat(record.published_at)
-                except (TypeError, ValueError):
+                if not isinstance(record.published_at, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", record.published_at):
                     invalid_dates.add(source_id)
                     missing.add(source_id)
+                else:
+                    try:
+                        published = date.fromisoformat(record.published_at)
+                    except ValueError:
+                        invalid_dates.add(source_id)
+                        missing.add(source_id)
 
             if published is not None:
                 age = (as_of - published).days
@@ -379,32 +386,45 @@ def evaluate_source_provenance(
     supersession_edges = {
         (record.source_id, record.supersedes_source_id)
         for record in records
-        if record.supersedes_source_id in record_ids
+        if record.supersedes_source_id
     }
-    superseded = {old_id for _, old_id in supersession_edges}
+    superseded = {old_id for _, old_id in supersession_edges if old_id in record_ids}
+    unresolved_targets = {
+        old_id for _, old_id in supersession_edges if old_id not in record_ids
+    }
 
-    # Detect every node participating in a directed supersession cycle.
+    # Iterative depth-first traversal avoids recursion limits on long chains.
     graph: dict[str, set[str]] = {}
     for newer_id, older_id in supersession_edges:
-        graph.setdefault(newer_id, set()).add(older_id)
+        if older_id in record_ids:
+            graph.setdefault(newer_id, set()).add(older_id)
     cycle_nodes: set[str] = set()
-    visiting: list[str] = []
-    visited: set[str] = set()
-
-    def visit(node: str) -> None:
-        if node in visiting:
-            cycle_nodes.update(visiting[visiting.index(node):])
-            return
-        if node in visited:
-            return
-        visiting.append(node)
-        for successor in graph.get(node, ()):
-            visit(successor)
-        visiting.pop()
-        visited.add(node)
-
-    for node in sorted(graph):
-        visit(node)
+    state: dict[str, int] = {}  # 0/unseen, 1/on current path, 2/complete
+    for root in sorted(graph):
+        if state.get(root, 0) != 0:
+            continue
+        path: list[str] = [root]
+        positions: dict[str, int] = {root: 0}
+        state[root] = 1
+        stack = [(root, iter(sorted(graph.get(root, ())))) ]
+        while stack:
+            node, children = stack[-1]
+            try:
+                child = next(children)
+            except StopIteration:
+                stack.pop()
+                state[node] = 2
+                positions.pop(node, None)
+                path.pop()
+                continue
+            child_state = state.get(child, 0)
+            if child_state == 1:
+                cycle_nodes.update(path[positions[child]:])
+            elif child_state == 0:
+                state[child] = 1
+                positions[child] = len(path)
+                path.append(child)
+                stack.append((child, iter(sorted(graph.get(child, ())))))
 
     return ProvenanceResult(
         missing_provenance_ids=tuple(sorted(missing)),
@@ -418,4 +438,5 @@ def evaluate_source_provenance(
         conflicting_authority_source_ids=tuple(sorted(conflicting_authorities)),
         duplicate_source_ids=tuple(sorted(duplicates)),
         supersession_cycle_source_ids=tuple(sorted(cycle_nodes)),
+        unresolved_supersession_target_source_ids=tuple(sorted(unresolved_targets)),
     )

@@ -131,3 +131,16 @@ date contract, and detects supersession chains and cycles. These remain
 deterministic checks over caller-provided metadata: they do not authenticate
 the source or establish factual reliability. The evaluator remains isolated
 from the live Professor runtime.
+
+
+## Adversarial provenance boundary checks — 2026-12-01
+
+A further review tightened the date contract to exact `YYYY-MM-DD` strings
+(rather than accepting compact ISO forms), replaced recursive supersession
+cycle traversal with an iterative traversal to avoid recursion-depth failures,
+and reports supersession references whose target record is absent. Self-links
+are treated as cycles. Regression coverage includes compact dates, self-cycles,
+dangling targets, and a 1,200-record supersession chain.
+
+These checks validate structure only. A missing supersession target is not
+automatically repaired, and no source is removed or selected as authoritative.

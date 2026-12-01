@@ -617,3 +617,64 @@ def test_supersession_cycle_is_reported_without_dropping_records():
     )
     assert result.superseded_source_ids == ("SRC-A", "SRC-B")
     assert result.supersession_cycle_source_ids == ("SRC-A", "SRC-B")
+
+
+# Adversarial provenance edge cases — 2026-12-01
+
+def test_compact_date_is_rejected_by_strict_iso_date_contract():
+    import pytest
+    with pytest.raises(ValueError, match="as_of_date must be a valid ISO date"):
+        evaluate_source_provenance(
+            (), expected_source_ids=(), as_of_date="20261126"
+        )
+
+
+def test_compact_publication_date_is_reported_as_invalid():
+    result = evaluate_source_provenance(
+        (SourceProvenance("SRC-A", "origin", "20261120", "primary"),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.invalid_publication_date_source_ids == ("SRC-A",)
+
+
+def test_self_supersession_is_reported_as_cycle():
+    result = evaluate_source_provenance(
+        (SourceProvenance(
+            "SRC-A", "origin", "2026-11-20", "primary",
+            supersedes_source_id="SRC-A",
+        ),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.supersession_cycle_source_ids == ("SRC-A",)
+
+
+def test_unknown_supersession_target_is_reported():
+    result = evaluate_source_provenance(
+        (SourceProvenance(
+            "SRC-A", "origin", "2026-11-20", "primary",
+            supersedes_source_id="SRC-MISSING",
+        ),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.unresolved_supersession_target_source_ids == ("SRC-MISSING",)
+
+
+def test_long_supersession_chain_does_not_hit_recursion_limit():
+    records = tuple(
+        SourceProvenance(
+            f"SRC-{index}", "origin", "2026-11-20", "primary",
+            supersedes_source_id=f"SRC-{index - 1}" if index else None,
+        )
+        for index in range(1200)
+    )
+    result = evaluate_source_provenance(
+        records,
+        expected_source_ids=tuple(record.source_id for record in records),
+        as_of_date="2026-11-26",
+    )
+    assert len(result.superseded_source_ids) == 1199
+    assert result.supersession_cycle_source_ids == ()
+    assert result.unresolved_supersession_target_source_ids == ()
