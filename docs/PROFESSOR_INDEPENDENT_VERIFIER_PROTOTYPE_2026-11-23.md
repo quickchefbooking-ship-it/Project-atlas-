@@ -118,3 +118,16 @@ or truth. Metadata is fixture input, not proof. It is not connected to the live
 Professor runtime. Regression tests cover complete and missing metadata,
 configurable freshness, unknown authority, mismatched IDs, conflicting dates,
 and retained superseded records.
+
+
+
+## Provenance hardening — 2026-12-01
+
+The follow-on evaluation now validates every supplied publication date even
+when no freshness threshold is configured, and flags future-dated records.
+It reports duplicate source IDs and conflicting origin/authority metadata,
+normalizes duplicate expected IDs as one requirement, validates the evaluation
+date contract, and detects supersession chains and cycles. These remain
+deterministic checks over caller-provided metadata: they do not authenticate
+the source or establish factual reliability. The evaluator remains isolated
+from the live Professor runtime.
