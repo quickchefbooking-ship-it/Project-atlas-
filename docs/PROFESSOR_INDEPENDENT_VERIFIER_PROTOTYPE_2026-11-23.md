@@ -144,3 +144,16 @@ dangling targets, and a 1,200-record supersession chain.
 
 These checks validate structure only. A missing supersession target is not
 automatically repaired, and no source is removed or selected as authoritative.
+
+
+## Misleading source-context checks — 2026-12-05
+
+The source-text fixture heuristic now treats matching phrases used as headings,
+titles, keywords, index entries, search terms, contents entries, or labels as
+unestablished rather than as factual support. Regression tests cover heading,
+title, and index contexts.
+
+This is a narrow defensive rule, not a semantic classifier. A phrase in a
+heading may sometimes be accurate, and a factual statement may contain one of
+these words in an unrelated way. These outcomes require a semantic verifier
+and held-out evaluation before any claim of reliable evidence understanding.
