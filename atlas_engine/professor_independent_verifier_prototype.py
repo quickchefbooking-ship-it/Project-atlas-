@@ -86,7 +86,7 @@ def _unestablished_phrase_present(text: str, phrase: str) -> bool:
         "possibly", "maybe", "alleged", "allegedly", "claimed", "claim",
         "claims", "draft", "unverified", "disputed", "mention", "mentions",
         "mentioned", "speculative", "uncertain", "example", "glossary",
-        "illustrative", "hypothetical",
+        "illustrative", "hypothetical", "heading", "title", "keyword",\n        "index", "search", "contents", "label",
     }
     for sentence in _sentences(text):
         tokens = sentence.split()
