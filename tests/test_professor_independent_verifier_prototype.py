@@ -678,3 +678,44 @@ def test_long_supersession_chain_does_not_hit_recursion_limit():
     assert len(result.superseded_source_ids) == 1199
     assert result.supersession_cycle_source_ids == ()
     assert result.unresolved_supersession_target_source_ids == ()
+
+
+# Misleading source-context adversarial checks — 2026-12-05
+
+def test_source_heading_with_matching_phrase_is_not_evidence_of_the_claim():
+    result = verify_answer(
+        "The report records three failures. SRC-A",
+        facts=(FACTS[0],),
+        available_source_ids=("SRC-A",),
+        source_evidence=(
+            SourceEvidence("SRC-A", "The heading lists three failures as a topic."),
+        ),
+    )
+    assert not result.passed
+    assert result.unsupported_fact_ids == ("failures",)
+
+
+def test_source_title_with_matching_phrase_is_not_evidence_of_the_claim():
+    result = verify_answer(
+        "The report records three failures. SRC-A",
+        facts=(FACTS[0],),
+        available_source_ids=("SRC-A",),
+        source_evidence=(
+            SourceEvidence("SRC-A", "The title is Three failures."),
+        ),
+    )
+    assert not result.passed
+    assert result.unsupported_fact_ids == ("failures",)
+
+
+def test_source_keyword_index_with_matching_phrase_is_not_evidence_of_the_claim():
+    result = verify_answer(
+        "The report records three failures. SRC-A",
+        facts=(FACTS[0],),
+        available_source_ids=("SRC-A",),
+        source_evidence=(
+            SourceEvidence("SRC-A", "The index keyword is three failures."),
+        ),
+    )
+    assert not result.passed
+    assert result.unsupported_fact_ids == ("failures",)
