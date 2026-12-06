@@ -158,6 +158,64 @@ def _source_phrase_status(text: str, phrase: str) -> str:
     return "supported"
 
 
+def _validate_verify_inputs(
+    answer: object,
+    facts: object,
+    required_constraints: object,
+    available_source_ids: object,
+    required_source_ids: object,
+    source_evidence: object,
+    abstention_required: object,
+) -> None:
+    """Reject malformed verifier inputs before lexical processing."""
+    if not isinstance(answer, str):
+        raise TypeError("answer must be a string")
+    if not isinstance(abstention_required, bool):
+        raise TypeError("abstention_required must be a boolean")
+    for name, value in (
+        ("facts", facts),
+        ("required_constraints", required_constraints),
+        ("available_source_ids", available_source_ids),
+        ("required_source_ids", required_source_ids),
+        ("source_evidence", source_evidence),
+    ):
+        if not isinstance(value, tuple):
+            raise TypeError(f"{name} must be a tuple")
+    for index, fact in enumerate(facts):
+        if not isinstance(fact, Fact):
+            raise TypeError(f"facts[{index}] must be a Fact")
+        if not isinstance(fact.fact_id, str) or not fact.fact_id.strip():
+            raise ValueError(f"facts[{index}].fact_id must be a nonblank string")
+        for field_name, phrases in (
+            ("supported_phrases", fact.supported_phrases),
+            ("contradiction_phrases", fact.contradiction_phrases),
+        ):
+            if not isinstance(phrases, tuple) or any(
+                not isinstance(item, str) or not item.strip() for item in phrases
+            ):
+                raise ValueError(
+                    f"facts[{index}].{field_name} must be a tuple of nonblank strings"
+                )
+        if fact.source_id is not None and (
+            not isinstance(fact.source_id, str) or not fact.source_id.strip()
+        ):
+            raise ValueError(f"facts[{index}].source_id must be None or a nonblank string")
+    for name, values in (
+        ("required_constraints", required_constraints),
+        ("available_source_ids", available_source_ids),
+        ("required_source_ids", required_source_ids),
+    ):
+        if any(not isinstance(item, str) or not item.strip() for item in values):
+            raise ValueError(f"{name} must contain only nonblank strings")
+    for index, evidence in enumerate(source_evidence):
+        if not isinstance(evidence, SourceEvidence):
+            raise TypeError(f"source_evidence[{index}] must be SourceEvidence")
+        if not isinstance(evidence.source_id, str) or not evidence.source_id.strip():
+            raise ValueError(f"source_evidence[{index}].source_id must be nonblank")
+        if not isinstance(evidence.text, str):
+            raise TypeError(f"source_evidence[{index}].text must be a string")
+
+
 def verify_answer(
     answer: str,
     *,
@@ -169,6 +227,10 @@ def verify_answer(
     abstention_required: bool = False,
 ) -> VerificationResult:
     """Verify against explicit, fixture-owned phrase rules and source IDs."""
+    _validate_verify_inputs(
+        answer, facts, required_constraints, available_source_ids,
+        required_source_ids, source_evidence, abstention_required,
+    )
     normalized = _norm(answer)
     supported, missing, contradicted = [], [], []
     for fact in facts:

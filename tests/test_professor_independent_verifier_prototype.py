@@ -790,3 +790,40 @@ def test_whitespace_only_duplicate_metadata_does_not_hide_conflicting_values():
     assert result.missing_provenance_ids == ("SRC-A",)
     assert result.conflicting_origin_source_ids == ()
     assert result.duplicate_source_ids == ("SRC-A",)
+
+
+# Verifier API input contract — 2026-12-06
+
+import pytest
+from atlas_engine.professor_independent_verifier_prototype import (
+    Fact, SourceEvidence, verify_answer,
+)
+
+
+@pytest.mark.parametrize("answer", [None, 3, [], {}])
+def test_verify_answer_rejects_non_string_answer(answer):
+    with pytest.raises(TypeError, match="answer must be a string"):
+        verify_answer(answer, facts=())
+
+
+def test_verify_answer_rejects_non_tuple_fact_collection():
+    with pytest.raises(TypeError, match="facts must be a tuple"):
+        verify_answer("answer", facts=[Fact("f", ("claim",))])
+
+
+def test_verify_answer_rejects_malformed_fact_phrase_fields():
+    with pytest.raises(ValueError, match="supported_phrases"):
+        verify_answer("claim", facts=(Fact("f", ("   ",)),))
+
+
+def test_verify_answer_rejects_non_boolean_abstention_flag():
+    with pytest.raises(TypeError, match="abstention_required must be a boolean"):
+        verify_answer("unknown", facts=(), abstention_required="yes")
+
+
+def test_verify_answer_rejects_non_string_source_evidence_text():
+    with pytest.raises(TypeError, match="source_evidence[0].text"):
+        verify_answer(
+            "claim", facts=(),
+            source_evidence=(SourceEvidence("SRC-A", None),),
+        )
