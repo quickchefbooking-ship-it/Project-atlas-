@@ -65,7 +65,7 @@ def _quoted_phrase_present(text: str, phrase: str) -> bool:
             original_parts = re.split(r"[.!?;]+", text)
             for part in original_parts:
                 normalized_part = _norm(part)
-                if not _phrase_present(text, phrase)_part:
+                if not _phrase_present(normalized_part, phrase):
                     continue
                 before = part.lower().find(phrase.lower())
                 if before >= 0:
@@ -172,7 +172,7 @@ def verify_answer(
     normalized = _norm(answer)
     supported, missing, contradicted = [], [], []
     for fact in facts:
-        matches = any(_norm(p) in normalized for p in fact.supported_phrases)
+        matches = any(_phrase_present(answer, p) for p in fact.supported_phrases)
         negated_matches = any(
             _negated_phrase_present(answer, p) for p in fact.supported_phrases
         )
@@ -181,7 +181,7 @@ def verify_answer(
             or _quoted_phrase_present(answer, p)
             for p in fact.supported_phrases
         )
-        conflicts = any(_norm(p) in normalized for p in fact.contradiction_phrases)
+        conflicts = any(_phrase_present(answer, p) for p in fact.contradiction_phrases)
         if conflicts or negated_matches:
             contradicted.append(fact.fact_id)
         elif unestablished_matches:
