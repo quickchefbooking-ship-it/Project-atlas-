@@ -762,3 +762,31 @@ def test_phrase_matching_keeps_punctuation_and_case_normalization():
         available_source_ids=("SRC-A",),
     )
     assert result.passed
+
+
+# Whitespace-only provenance metadata — 2026-12-06
+
+def test_whitespace_only_required_provenance_fields_are_missing():
+    result = evaluate_source_provenance(
+        (SourceProvenance("SRC-A", "   ", "   ", "\\t"),),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+        known_authority_labels=("primary",),
+    )
+    assert result.missing_provenance_ids == ("SRC-A",)
+    assert result.invalid_publication_date_source_ids == ()
+    assert result.unknown_authority_source_ids == ("SRC-A",)
+
+
+def test_whitespace_only_duplicate_metadata_does_not_hide_conflicting_values():
+    result = evaluate_source_provenance(
+        (
+            SourceProvenance("SRC-A", "   ", "2026-11-20", "primary"),
+            SourceProvenance("SRC-A", "publisher", "2026-11-20", "primary"),
+        ),
+        expected_source_ids=("SRC-A",),
+        as_of_date="2026-11-26",
+    )
+    assert result.missing_provenance_ids == ("SRC-A",)
+    assert result.conflicting_origin_source_ids == ()
+    assert result.duplicate_source_ids == ("SRC-A",)
