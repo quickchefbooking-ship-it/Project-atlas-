@@ -284,6 +284,10 @@ def verify_answer(
 from datetime import date
 
 
+def _nonblank(value: str | None) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 @dataclass(frozen=True)
 class SourceProvenance:
     """Caller-supplied provenance metadata for one source record."""
@@ -360,10 +364,10 @@ def evaluate_source_provenance(
             missing.add(source_id)
             continue
 
-        dates = {record.published_at for record in source_records if record.published_at}
-        origins = {record.origin for record in source_records if record.origin}
+        dates = {record.published_at for record in source_records if _nonblank(record.published_at)}
+        origins = {record.origin for record in source_records if _nonblank(record.origin)}
         authorities = {
-            record.authority_label for record in source_records if record.authority_label
+            record.authority_label for record in source_records if _nonblank(record.authority_label)
         }
         if len(dates) > 1:
             conflicting_dates.add(source_id)
@@ -373,11 +377,11 @@ def evaluate_source_provenance(
             conflicting_authorities.add(source_id)
 
         for record in source_records:
-            if not record.origin or not record.published_at or not record.authority_label:
+            if not _nonblank(record.origin) or not _nonblank(record.published_at) or not _nonblank(record.authority_label):
                 missing.add(source_id)
 
             published = None
-            if record.published_at:
+            if _nonblank(record.published_at):
                 if not isinstance(record.published_at, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", record.published_at):
                     invalid_dates.add(source_id)
                     missing.add(source_id)
@@ -394,7 +398,7 @@ def evaluate_source_provenance(
                     stale.add(source_id)
 
             if known_authority_labels and (
-                not record.authority_label
+                not _nonblank(record.authority_label)
                 or record.authority_label not in known_authority_labels
             ):
                 unknown_authority.add(source_id)
