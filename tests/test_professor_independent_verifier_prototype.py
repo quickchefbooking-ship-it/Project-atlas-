@@ -874,3 +874,27 @@ def test_provenance_rejects_malformed_expected_identifier_collection():
 def test_provenance_evaluator_retains_public_docstring():
     assert evaluate_source_provenance.__doc__ is not None
     assert "without authenticating sources" in evaluate_source_provenance.__doc__
+
+
+# Abstention phrase token-boundary regressions — 2026-12-06
+
+@pytest.mark.parametrize("answer", [
+    "The result is unknownness.",
+    "The result is notunknown.",
+    "The system cannot verifier the claim.",
+    "There is not enough evidentially detail.",
+])
+def test_abstention_marker_inside_longer_word_does_not_satisfy_abstention(answer):
+    result = verify_answer(answer, facts=(), abstention_required=True)
+    assert not result.passed
+
+
+@pytest.mark.parametrize("answer", [
+    "The result is unknown.",
+    "We cannot verify this claim.",
+    "There is not enough evidence.",
+    "I do not know.",
+])
+def test_standalone_abstention_phrases_still_satisfy_abstention(answer):
+    result = verify_answer(answer, facts=(), abstention_required=True)
+    assert result.passed
