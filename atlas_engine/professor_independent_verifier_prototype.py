@@ -315,7 +315,8 @@ def verify_answer(
 
     # An abstention-only fixture passes only when there are no required facts,
     # no required constraints, and the answer explicitly signals inability.
-    abstains = any(phrase in normalized for phrase in (
+    # Require whole-token phrases so words like "unknownness" cannot satisfy abstention.
+    abstains = any(_phrase_present(normalized, phrase) for phrase in (
         "cannot verify", "not enough evidence", "unknown", "i do not know"
     ))
     abstention_ok = (not abstention_required) or (
