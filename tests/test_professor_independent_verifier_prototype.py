@@ -730,3 +730,35 @@ def test_single_quoted_fact_phrase_is_not_counted_as_assertion():
     )
     assert not result.passed
     assert result.missing_fact_ids == ("failures", "recoveries")
+
+
+# Whole-token phrase matching boundary — 2026-12-06
+
+def test_supported_phrase_inside_longer_word_is_not_a_match():
+    result = verify_answer(
+        "The report records failuresomewhere and two recoveries. SRC-A",
+        facts=(FACTS[0],),
+        available_source_ids=("SRC-A",),
+    )
+    assert not result.passed
+    assert result.missing_fact_ids == ("failures",)
+
+
+def test_required_constraint_inside_longer_word_is_not_satisfied():
+    result = verify_answer(
+        "The report records three failures and two recoveries. SRC-A "
+        "Please use plain languageish wording.",
+        facts=(),
+        required_constraints=("use plain language",),
+    )
+    assert not result.passed
+    assert result.missing_constraints == ("use plain language",)
+
+
+def test_phrase_matching_keeps_punctuation_and_case_normalization():
+    result = verify_answer(
+        "The report records THREE failures, and two recoveries. SRC-A",
+        facts=FACTS,
+        available_source_ids=("SRC-A",),
+    )
+    assert result.passed
