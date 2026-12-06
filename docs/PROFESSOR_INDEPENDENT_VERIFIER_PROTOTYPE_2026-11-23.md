@@ -176,3 +176,13 @@ fact phrase fields, invalid source-evidence records, and non-boolean
 abstention flags raise explicit TypeError or ValueError exceptions with
 field-specific messages. This is structural validation only; it does not
 validate factual meaning or authenticate evidence.
+
+
+## Provenance API input contract — 2026-12-06
+
+The provenance evaluator now validates fixture structure before processing:
+record collections and identifier vocabularies must be tuples, each record
+must be a SourceProvenance instance, source identifiers must be nonblank,
+and optional metadata fields must be strings or None. Invalid structures
+raise field-specific TypeError or ValueError exceptions. This is structural
+validation only and does not authenticate source metadata.
