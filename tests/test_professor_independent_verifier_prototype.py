@@ -719,3 +719,14 @@ def test_source_keyword_index_with_matching_phrase_is_not_evidence_of_the_claim(
     )
     assert not result.passed
     assert result.unsupported_fact_ids == ("failures",)
+
+
+# Single-quote attribution boundary — 2026-12-06
+
+def test_single_quoted_fact_phrase_is_not_counted_as_assertion():
+    result = verify_answer(
+        "The note says 'three failures' and 'two recoveries'. SRC-A",
+        facts=FACTS, available_source_ids=("SRC-A",),
+    )
+    assert not result.passed
+    assert result.missing_fact_ids == ("failures", "recoveries")
