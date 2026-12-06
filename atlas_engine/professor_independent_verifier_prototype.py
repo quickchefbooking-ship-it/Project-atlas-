@@ -60,6 +60,8 @@ def _quoted_phrase_present(text: str, phrase: str) -> bool:
                     suffix = part[before + len(phrase):]
                     if prefix.count('"') % 2 or suffix.count('"') % 2:
                         return True
+                    if prefix.count("'") % 2 or suffix.count("'") % 2:
+                        return True
                     if prefix.count("“") > prefix.count("”") or suffix.count("”") > suffix.count("“"):
                         return True
     return False
