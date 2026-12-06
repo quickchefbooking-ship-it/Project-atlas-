@@ -822,7 +822,7 @@ def test_verify_answer_rejects_non_boolean_abstention_flag():
 
 
 def test_verify_answer_rejects_non_string_source_evidence_text():
-    with pytest.raises(TypeError, match=r"source_evidence\\[0\\]\\.text"):
+    with pytest.raises(TypeError, match="source_evidence[0].text"):
         verify_answer(
             "claim", facts=(),
             source_evidence=(SourceEvidence("SRC-A", None),),
