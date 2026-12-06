@@ -867,3 +867,10 @@ def test_provenance_rejects_malformed_expected_identifier_collection():
         evaluate_source_provenance(
             (), expected_source_ids=["SRC-A"], as_of_date="2026-11-26"
         )
+
+
+# Provenance API documentation contract — 2026-12-06
+
+def test_provenance_evaluator_retains_public_docstring():
+    assert evaluate_source_provenance.__doc__ is not None
+    assert "without authenticating sources" in evaluate_source_provenance.__doc__
