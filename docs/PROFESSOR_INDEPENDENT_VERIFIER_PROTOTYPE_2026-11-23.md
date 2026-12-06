@@ -157,3 +157,12 @@ This is a narrow defensive rule, not a semantic classifier. A phrase in a
 heading may sometimes be accurate, and a factual statement may contain one of
 these words in an unrelated way. These outcomes require a semantic verifier
 and held-out evaluation before any claim of reliable evidence understanding.
+
+
+## Whitespace-only provenance fields — 2026-12-06
+
+Required provenance strings containing only whitespace are now treated as
+missing rather than populated metadata. Whitespace-only publication dates are
+not misreported as malformed dates, and whitespace-only authority labels are
+reported as unknown when an authority vocabulary is supplied. Duplicate
+records remain visible; this check does not authenticate metadata.
