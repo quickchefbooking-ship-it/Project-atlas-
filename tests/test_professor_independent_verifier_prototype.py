@@ -898,3 +898,21 @@ def test_abstention_marker_inside_longer_word_does_not_satisfy_abstention(answer
 def test_standalone_abstention_phrases_still_satisfy_abstention(answer):
     result = verify_answer(answer, facts=(), abstention_required=True)
     assert result.passed
+
+
+# Unestablished evidence must not be cancelled by a supporting duplicate record.
+
+def test_support_plus_unestablished_evidence_is_reported_as_conflicting():
+    result = verify_answer(
+        "The report records three failures. SRC-A",
+        facts=(FACTS[0],),
+        available_source_ids=("SRC-A",),
+        source_evidence=(
+            SourceEvidence("SRC-A", "The report records three failures."),
+            SourceEvidence("SRC-A", "An email alleged three failures."),
+        ),
+    )
+    assert not result.passed
+    assert result.conflicting_source_ids == ("SRC-A",)
+    assert result.conflicting_fact_ids == ("failures",)
+    assert result.unsupported_fact_ids == ()

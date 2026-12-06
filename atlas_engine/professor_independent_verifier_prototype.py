@@ -303,8 +303,10 @@ def verify_answer(
                 for phrase in matching_phrases
             ]
             has_support = "supported" in statuses
-            has_denial = "denied" in statuses
-            if has_support and has_denial:
+            has_non_support = any(status != "supported" for status in statuses)
+            # A supporting record cannot cancel a denied, quoted, or otherwise
+            # unestablished record for the same source/fact. Preserve the conflict.
+            if has_support and has_non_support:
                 if fact.source_id not in conflicting_source_ids:
                     conflicting_source_ids.append(fact.source_id)
                 conflicting_fact_ids.append(fact.fact_id)
