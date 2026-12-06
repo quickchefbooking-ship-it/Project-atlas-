@@ -10,6 +10,19 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
+def _phrase_present(text: str, phrase: str) -> bool:
+    """Match a normalized phrase as a whole token sequence, not a substring."""
+    phrase_tokens = _norm(phrase).split()
+    if not phrase_tokens:
+        return False
+    text_tokens = _norm(text).split()
+    width = len(phrase_tokens)
+    return any(
+        text_tokens[index:index + width] == phrase_tokens
+        for index in range(len(text_tokens) - width + 1)
+    )
+
+
 def _sentences(text: str) -> tuple[str, ...]:
     return tuple(_norm(part) for part in re.split(r"[.!?;]+", text) if _norm(part))
 
@@ -52,7 +65,7 @@ def _quoted_phrase_present(text: str, phrase: str) -> bool:
             original_parts = re.split(r"[.!?;]+", text)
             for part in original_parts:
                 normalized_part = _norm(part)
-                if _norm(phrase) not in normalized_part:
+                if not _phrase_present(text, phrase)_part:
                     continue
                 before = part.lower().find(phrase.lower())
                 if before >= 0:
@@ -73,7 +86,7 @@ def _source_near_phrase(text: str, phrase: str, source_id: str) -> bool:
     phrase_norm = _norm(phrase)
     source_pattern = re.compile(r"(?<![A-Z0-9_-])" + re.escape(source_id) + r"(?![A-Z0-9_-])", re.IGNORECASE)
     for index, part in enumerate(parts):
-        if phrase_norm not in _norm(part):
+        if not _phrase_present(part, phrase):
             continue
         for candidate in parts[index:index + 2]:
             if source_pattern.search(candidate):
@@ -136,7 +149,7 @@ def _source_phrase_status(text: str, phrase: str) -> str:
     """Return supported, denied, unestablished, or absent using narrow lexical rules."""
     normalized = _norm(text)
     phrase_norm = _norm(phrase)
-    if not phrase_norm or phrase_norm not in normalized:
+    if not phrase_norm or not _phrase_present(text, phrase):
         return "absent"
     if _negated_phrase_present(text, phrase):
         return "denied"
@@ -179,7 +192,7 @@ def verify_answer(
             missing.append(fact.fact_id)
 
     missing_constraints = tuple(
-        c for c in required_constraints if _norm(c) not in normalized
+        c for c in required_constraints if not _phrase_present(answer, c)
     )
     available = set(available_source_ids)
     cited = set(re.findall(r"\b[A-Z][A-Z0-9_-]*\b", answer))
@@ -212,7 +225,7 @@ def verify_answer(
                 continue
             matching_phrases = [
                 phrase for phrase in fact.supported_phrases
-                if _norm(phrase) in _norm(answer)
+                if _phrase_present(answer, phrase)
             ]
             if not matching_phrases:
                 continue
