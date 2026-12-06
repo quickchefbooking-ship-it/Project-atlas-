@@ -166,3 +166,13 @@ missing rather than populated metadata. Whitespace-only publication dates are
 not misreported as malformed dates, and whitespace-only authority labels are
 reported as unknown when an authority vocabulary is supplied. Duplicate
 records remain visible; this check does not authenticate metadata.
+
+
+## Verifier API input contract — 2026-12-06
+
+The public `verify_answer` boundary now validates its input shape before
+lexical processing. Non-string answers, non-tuple collections, malformed
+fact phrase fields, invalid source-evidence records, and non-boolean
+abstention flags raise explicit TypeError or ValueError exceptions with
+field-specific messages. This is structural validation only; it does not
+validate factual meaning or authenticate evidence.
