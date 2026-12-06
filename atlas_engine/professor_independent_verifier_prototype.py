@@ -376,6 +376,38 @@ class ProvenanceResult:
     unresolved_supersession_target_source_ids: tuple[str, ...] = ()
 
 
+def _validate_provenance_inputs(
+    records: object,
+    expected_source_ids: object,
+    known_authority_labels: object,
+) -> None:
+    """Reject malformed provenance fixture structures before evaluation."""
+    for name, value in (
+        ("records", records),
+        ("expected_source_ids", expected_source_ids),
+        ("known_authority_labels", known_authority_labels),
+    ):
+        if not isinstance(value, tuple):
+            raise TypeError(f"{name} must be a tuple")
+    for name, values in (
+        ("expected_source_ids", expected_source_ids),
+        ("known_authority_labels", known_authority_labels),
+    ):
+        if any(not isinstance(item, str) or not item.strip() for item in values):
+            raise ValueError(f"{name} must contain only nonblank strings")
+    for index, record in enumerate(records):
+        if not isinstance(record, SourceProvenance):
+            raise TypeError(f"records[{index}] must be SourceProvenance")
+        if not isinstance(record.source_id, str) or not record.source_id.strip():
+            raise ValueError(f"records[{index}].source_id must be a nonblank string")
+        for field_name in (
+            "origin", "published_at", "authority_label", "supersedes_source_id"
+        ):
+            value = getattr(record, field_name)
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"records[{index}].{field_name} must be a string or None")
+
+
 def evaluate_source_provenance(
     records: tuple[SourceProvenance, ...],
     *,
@@ -384,6 +416,7 @@ def evaluate_source_provenance(
     max_age_days: int | None = None,
     known_authority_labels: tuple[str, ...] = (),
 ) -> ProvenanceResult:
+    _validate_provenance_inputs(records, expected_source_ids, known_authority_labels)
     """Evaluate caller-supplied fixture metadata, without authenticating sources.
 
     Dates are validated regardless of whether a freshness threshold is set.
