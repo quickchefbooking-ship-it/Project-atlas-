@@ -416,7 +416,6 @@ def evaluate_source_provenance(
     max_age_days: int | None = None,
     known_authority_labels: tuple[str, ...] = (),
 ) -> ProvenanceResult:
-    _validate_provenance_inputs(records, expected_source_ids, known_authority_labels)
     """Evaluate caller-supplied fixture metadata, without authenticating sources.
 
     Dates are validated regardless of whether a freshness threshold is set.
@@ -425,6 +424,7 @@ def evaluate_source_provenance(
     Duplicate and conflicting records are reported, never silently collapsed.
     Superseded records remain visible; cycles are reported explicitly.
     """
+    _validate_provenance_inputs(records, expected_source_ids, known_authority_labels)
     if not isinstance(as_of_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", as_of_date):
         raise ValueError("as_of_date must be a valid ISO date (YYYY-MM-DD)")
     try:
