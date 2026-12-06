@@ -827,3 +827,43 @@ def test_verify_answer_rejects_non_string_source_evidence_text():
             "claim", facts=(),
             source_evidence=(SourceEvidence("SRC-A", None),),
         )
+
+
+# Provenance API input contract — 2026-12-06
+
+@pytest.mark.parametrize("records", [[SourceProvenance("SRC-A")], None])
+def test_provenance_rejects_non_tuple_records(records):
+    with pytest.raises(TypeError, match="records must be a tuple"):
+        evaluate_source_provenance(
+            records, expected_source_ids=(), as_of_date="2026-11-26"
+        )
+
+
+def test_provenance_rejects_non_record_items():
+    with pytest.raises(TypeError, match=r"records\[0\] must be SourceProvenance"):
+        evaluate_source_provenance(
+            ("not a record",), expected_source_ids=(), as_of_date="2026-11-26"
+        )
+
+
+def test_provenance_rejects_blank_source_identifier():
+    with pytest.raises(ValueError, match=r"records\[0\]\.source_id"):
+        evaluate_source_provenance(
+            (SourceProvenance("   "),), expected_source_ids=(),
+            as_of_date="2026-11-26",
+        )
+
+
+def test_provenance_rejects_non_string_optional_metadata():
+    with pytest.raises(TypeError, match=r"records\[0\]\.origin"):
+        evaluate_source_provenance(
+            (SourceProvenance("SRC-A", origin=42),),
+            expected_source_ids=("SRC-A",), as_of_date="2026-11-26",
+        )
+
+
+def test_provenance_rejects_malformed_expected_identifier_collection():
+    with pytest.raises(TypeError, match="expected_source_ids must be a tuple"):
+        evaluate_source_provenance(
+            (), expected_source_ids=["SRC-A"], as_of_date="2026-11-26"
+        )
