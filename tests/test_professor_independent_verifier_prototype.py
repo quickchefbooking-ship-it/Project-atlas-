@@ -900,6 +900,24 @@ def test_standalone_abstention_phrases_still_satisfy_abstention(answer):
     assert result.passed
 
 
+# Absence in one record is not a contradiction when another fact is supported.
+
+def test_absent_fact_in_source_record_does_not_create_false_conflict():
+    result = verify_answer(
+        "The report records three failures and two recoveries. SRC-A",
+        facts=FACTS,
+        available_source_ids=("SRC-A",),
+        source_evidence=(
+            SourceEvidence("SRC-A", "The report records three failures and two recoveries."),
+            SourceEvidence("SRC-A", "The report does not record two recoveries."),
+        ),
+    )
+    assert not result.passed
+    assert result.conflicting_fact_ids == ("recoveries",)
+    assert result.conflicting_source_ids == ("SRC-A",)
+    assert result.unsupported_fact_ids == ()
+
+
 # Unestablished evidence must not be cancelled by a supporting duplicate record.
 
 def test_support_plus_unestablished_evidence_is_reported_as_conflicting():

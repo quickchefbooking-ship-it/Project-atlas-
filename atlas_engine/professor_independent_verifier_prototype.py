@@ -303,10 +303,12 @@ def verify_answer(
                 for phrase in matching_phrases
             ]
             has_support = "supported" in statuses
-            has_non_support = any(status != "supported" for status in statuses)
-            # A supporting record cannot cancel a denied, quoted, or otherwise
-            # unestablished record for the same source/fact. Preserve the conflict.
-            if has_support and has_non_support:
+            has_conflicting_evidence = any(
+                status in ("denied", "unestablished") for status in statuses
+            )
+            # Absence means this record says nothing about the fact; it is not
+            # contradictory evidence and must not create a conflict.
+            if has_support and has_conflicting_evidence:
                 if fact.source_id not in conflicting_source_ids:
                     conflicting_source_ids.append(fact.source_id)
                 conflicting_fact_ids.append(fact.fact_id)
