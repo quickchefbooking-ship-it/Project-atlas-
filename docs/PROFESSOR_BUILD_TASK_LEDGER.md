@@ -677,3 +677,13 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR5B IN PROGRESS — intended result:** append-only paper event ledger with deterministic replay and idempotency, simulated cash/positions/fills, and explicit separation from broker/account APIs. Inspect existing tenant identity/storage patterns before selecting a persistence boundary; no unscoped or caller-selected cross-tenant ledger access.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5B paper ledger implementation checkpoint (verification pending)
+
+- Added `atlas_market/paper_ledger.py` with explicit SQLite schema initialization, injected scope provider, tenant/owner/account-scoped event queries, append-only database triggers, idempotent opening/order/fill events, accepted-risk-decision prerequisite, partial-fill bounds, cash/no-short checks and deterministic replay of cash, positions, average cost, realised P&L and fees.
+- Added `tests/test_paper_ledger.py` for buy/sell replay, rejected-order fill denial, duplicate order/fill keys, partial-fill cap, no overdraw/no short, restart durability using a temporary SQLite file, account isolation, explicit schema initialization, immutable triggers and risk-decision/intent consistency.
+- Exported ledger store, scope, snapshot, position and error types. Source read-back: `atlas_market/paper_ledger.py` blob `5ba6b83413f542aee2782e802c31f49602190807` (494 lines); test blob `747f5bf38b58dfbdc7fbd7c63a2b738991fa47eb` (12 test functions); exports verified.
+- Draft PR #122: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/122`; exact head `71e89f221992b5e1d60c7346ad3ddcda0137115b`; base PR #121 exact head `1dd61bdf3a80e40f997ae54efc0b511a95ddced8`; PR currently mergeable, draft/unmerged.
+- Security boundary: no HTTP route. Every store operation calls the injected `scope_provider`; schema creation is explicit and uses a composable transaction/savepoint, not app startup. Host integration must derive scope from verified identity; no caller-selected scope parameters. This branch is isolated from the Professor identity stack, so no claim of live authenticated integration is made.
+- Exact-head push CI run #48189021938 is **IN PROGRESS**; no pass claimed. **TR5 remains IN PROGRESS** until exact-head CI passes and final logs/read-back are checked.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
