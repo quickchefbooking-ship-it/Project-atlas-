@@ -759,3 +759,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - The orchestration persists strategy signal checkpoints, uses chronological completed-bar prefixes and next-bar-open simulated fills, marks held positions, applies costs and routes all order decisions through the ledger's internal risk evaluator. Repeated batch replay skips already processed signal checkpoints. Synthetic data is rejected for new orders and cannot mark held positions.
 - PR #123 remains draft/unmerged. No provider, broker, account or live execution integration is present.
 
+### 2026-12-08 — TR7 BLOCKED after provider-rights audit
+
+- **TR7 BLOCKED — live OHLCV provider integration:** provider audit committed as `docs/TRADING_MARKET_DATA_PROVIDER_AUDIT_2026-12-08.md`, commit `ae002f9034dcfe5e74df0e33454d75c465630882`.
+- Kraken and Coinbase public endpoints have material commercial/automation restrictions; CoinPaprika free use is personal-only; CoinGecko free Demo does not establish a commercial licence; IEX historical terms say data is a reference point, not a basis for trading decisions; Stooq and Alpha Vantage commercial/algorithmic rights were not sufficiently verified. No source approved for commercial automated OHLCV across all target asset classes.
+- Frankfurter/ECB daily reference rates are free for commercial use but are not intraday OHLCV. World Bank commodity series are CC BY 4.0 monthly macro observations, not trading candles. These may support a separate macro-context adapter but cannot be relabelled as OHLCV or execution prices.
+- **Unblock action:** identify a free source whose current licence explicitly permits commercial automated algorithmic use, caching/storage, derived signals and required display/redistribution, or obtain written permission from the data owner. No paid tier, API key, account or provider connection activated.
+- **Cost/scope:** £0; read-only research and GitHub documentation only. No Replit, paid service, secret, broker, account, order, merge, deployment or production migration.
+
