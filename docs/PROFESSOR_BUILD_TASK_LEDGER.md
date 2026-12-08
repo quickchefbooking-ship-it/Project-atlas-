@@ -621,3 +621,13 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR3 remains IN PROGRESS** until exact-head CI passes and source read-back confirms final contents. No order execution or provider connection exists in this slice.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid data, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR3 DONE; TR4 IN PROGRESS
+
+- **TR3 DONE:** pure deterministic adaptive regime evaluator implemented and read back from `atlas/adaptive-multi-asset-regime-engine-2026-12-08`. Files: `atlas_market/adaptive_strategy.py` (blob `50ef7c8108f67e321d27692f905d350768e77f69`), `tests/test_adaptive_strategy.py` (blob `2c722faf0afe3012e344b4cbc0d8baa6df0e3a89`), package exports in `atlas_market/__init__.py`.
+- Supports canonical instrument metadata for all six asset classes; uses only validated completed OHLCV bars and Decimal metrics; emits trending-up/down, range-bound, high-volatility/risk-off, transition or insufficient-data regimes with research-only policies. Rejects mismatched instrument identity/venue and mixed/invalid series. Incomplete candles are excluded. No orders/provider/persistence path; `execution_enabled=False`.
+- Draft PR #119: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/119`; exact head `2b4b0086907bc4aad3bbb4fb452438786d56d14c`, mergeable, draft/unmerged, based on PR #76 head `40c43953b4ebc9866b885a8017bb5e9205c0301e`.
+- Exact-head GitHub Actions push run #48187716062 completed success; log confirms `python -m pytest -q`: **305 passed, 1 warning, 4.99s**. Exact head read-back confirmed strategy source, exports, 11 test functions and six-asset coverage.
+- **TR4 IN PROGRESS — intended result:** deterministic historical backtest harness for the adaptive research policy, using next-bar-open execution after a completed-bar signal, explicit fee/spread/slippage assumptions, chronological processing, Decimal arithmetic, trade/equity outputs and reproducibility metadata. Long-only simulation initially; no broker or live order integration.
+- **Acceptance:** tests for no look-ahead (future bars cannot alter prior fills), realistic cost deductions, deterministic replay, no trade on insufficient/high-volatility/transition states, and simulated-only labelling. Exact-head CI required before DONE.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
