@@ -341,6 +341,12 @@ class PaperLedgerStore:
         fill_fee = _decimal(fee, "fill fee", allow_zero=True)
         scope = self._scope()
         with _atomic(self._db):
+            duplicate_fill = self._db.execute(
+                f"SELECT 1 FROM {_TABLE} WHERE tenant_id=? AND owner_key=? AND account_id=? AND event_key=?",
+                (scope.tenant_id, scope.owner_key, scope.account_id, "fill:" + fill_id),
+            ).fetchone()
+            if duplicate_fill:
+                raise DuplicatePaperEvent("paper ledger event key already exists")
             accepted = self._db.execute(
                 f"SELECT side, quantity, instrument_id, asset_class FROM {_TABLE} "
                 "WHERE tenant_id=? AND owner_key=? AND account_id=? "
