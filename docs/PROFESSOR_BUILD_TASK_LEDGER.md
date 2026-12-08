@@ -631,3 +631,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **Acceptance:** tests for no look-ahead (future bars cannot alter prior fills), realistic cost deductions, deterministic replay, no trade on insufficient/high-volatility/transition states, and simulated-only labelling. Exact-head CI required before DONE.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR4 implementation checkpoint (verification pending)
+
+- Added `atlas_market/backtest.py` and exported the backtest config/result, simulated trade/equity point types and `run_adaptive_backtest`.
+- Added `tests/test_adaptive_backtest.py` for deterministic replay, next-bar-open fills, future-data isolation, fee/spread/slippage drag, high-volatility no-entry, incomplete-candle exclusion, insufficient history and input validation.
+- Isolated branch `atlas/adaptive-paper-backtest-2026-12-08`; draft PR #120 based on PR #119 exact head `2b4b0086907bc4aad3bbb4fb452438786d56d14c`. Current head `41d0ec7715ba521fdb19b9d3594ca961397ccd9a`.
+- **TR4 remains IN PROGRESS.** Exact-head push CI run #48188060230 is running; no test result is claimed. PR #120 is draft/unmerged and GitHub currently reports mergeable=false while the draft checks/branch calculation are pending.
+- Implementation uses a closed-bar prefix and executes only at the next bar open; long-only/no leverage; explicit commission, half-spread and slippage; reports simulated cash, equity, drawdown, fees, closed trades and open position. No broker/API/provider/persistence path.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
