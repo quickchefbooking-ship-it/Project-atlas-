@@ -12,7 +12,7 @@ from .adaptive_strategy import (
     AdaptiveStrategyResult,
     evaluate_adaptive_strategy,
 )
-from .market_data import (
+from .risk import (\n    PaperOrderIntent,\n    PaperPortfolioSnapshot,\n    PaperPosition,\n    PaperRiskConfig,\n    PaperRiskDecision,\n    evaluate_paper_order_risk,\n)\nfrom .market_data import (
     ASSET_CLASSES,
     DATA_STATUSES,
     ChartPoint,
@@ -38,13 +38,13 @@ __all__ = [
     "Instrument",
     "MarketDataProvenance",
     "MarketDataValidationError",
-    "OHLCVBar",
+    "OHLCVBar",\n    "PaperOrderIntent",\n    "PaperPortfolioSnapshot",\n    "PaperPosition",\n    "PaperRiskConfig",\n    "PaperRiskDecision",
     "PaperBacktestTrade",
     "PaperEquityPoint",
     "WatchlistItem",
     "build_synthetic_market_snapshot",
     "build_watchlist_read_model",
-    "evaluate_adaptive_strategy",
+    "evaluate_adaptive_strategy",\n    "evaluate_paper_order_risk",
     "run_adaptive_backtest",
     "serialize_watchlist_read_model",
     "validate_series",
