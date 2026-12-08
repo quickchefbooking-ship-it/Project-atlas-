@@ -775,3 +775,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Added defensive validation for non-string market/timeframe values and test coverage. Latest PR #124 exact head `1b964b684ed896a8e6b61221c889a442ad5d938b`; exact-head push CI run #48190852596 is **IN PROGRESS**. Earlier failing runs remain historical; no pass claimed for the latest head.
 - **P3.6 remains IN PROGRESS** until latest exact-head CI passes and source/test read-back is complete.
 - **Cost/scope:** £0; GitHub Actions/free workflow only. No Replit, paid AI, provider activation, data/broker access, secrets, live orders, merge, deployment or production migration.
+
+### 2026-12-08 — P3.6 evidence provenance hardened; final CI pending
+
+- Root cause of the next exact-head test failure was confirmed from run #48190604996: the Professor critique found attached evidence IDs missing from the strategy answer (`goal_coverage=0.867`). The fixture was corrected to include exact evidence IDs, and the production prompt now explicitly requires them.
+- Added `evidence_citations` to the candidate schema and strict parser validation: the candidate must cite every attached approved evidence document ID exactly, cannot omit one, and cannot invent another. This binds research proposals to the evidence actually supplied to Professor.
+- Latest code commit `d208fa6f9af992c8b75afcc11f764cebbe8fb8f8`; latest test commit / PR #124 exact head `6bb8a30b605db671770f97b606aff092e339f080`. Exact-head push CI run #48190983760 is **IN PROGRESS**. PR #124 remains draft/unmerged; mergeability is currently false while the latest checks run.
+- **P3.6 remains IN PROGRESS** until exact-head CI passes and final source read-back is confirmed.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid AI, provider activation, data/broker access, secrets, live orders, merge, deployment or production migration.
