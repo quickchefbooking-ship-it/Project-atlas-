@@ -1,5 +1,10 @@
 """Isolated, read-only market-data contracts for Atlas Market Intelligence."""
 
+from .adaptive_strategy import (
+    AdaptiveStrategyConfig,
+    AdaptiveStrategyResult,
+    evaluate_adaptive_strategy,
+)
 from .market_data import (
     ASSET_CLASSES,
     DATA_STATUSES,
@@ -18,6 +23,8 @@ from .synthetic import build_synthetic_market_snapshot
 __all__ = [
     "ASSET_CLASSES",
     "DATA_STATUSES",
+    "AdaptiveStrategyConfig",
+    "AdaptiveStrategyResult",
     "ChartPoint",
     "Instrument",
     "MarketDataProvenance",
@@ -26,6 +33,7 @@ __all__ = [
     "WatchlistItem",
     "build_synthetic_market_snapshot",
     "build_watchlist_read_model",
+    "evaluate_adaptive_strategy",
     "serialize_watchlist_read_model",
     "validate_series",
 ]
