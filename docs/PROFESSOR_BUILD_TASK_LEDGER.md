@@ -790,3 +790,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Updated the fixture to extract exact document IDs from the final answer prompt before producing its JSON candidate. This mirrors the real provider contract: cite the evidence supplied to the answer-generation stage.
 - Latest PR #124 exact head `56858d0d180056b21f5c91ffb8c168d855876218`; exact-head push run #48191129446 is **IN PROGRESS**. No pass claimed.
 - **Cost/scope:** £0; GitHub Actions only. No paid services, external providers, market/broker access, live trading, merge, deployment or production migration.
+
+
+### 2026-12-08 — P3.6 main-pipeline citation prompt correction (verification pending)
+
+- Exact-head run #48191129446 failed again: 1,194 passed, 1 failed. The deterministic Professor critique reported attached evidence document IDs missing from the final answer (goal_coverage=0.867). The prior fixture-only correction did not resolve the contract reliably.
+- Corrected the main Professor reasoning pipeline so the final answer-generation prompt always includes the exact approved evidence document ID list from the validated reasoning blueprint, in addition to the evidence excerpts. The critique remains unchanged and fail-closed; this is a prompt-contract fix, not a relaxation of evidence review.
+- Correction commit: dfea075d74fa52d76a91544628d9f93a61881455. PR #124 exact head now points to this commit. Exact-head push CI run #48191801811 is IN PROGRESS; no pass claimed.
+- P3.6 remains IN PROGRESS until this exact-head run passes and source/test read-back is confirmed. Persistent strategy candidate storage and independent review remain queued behind this gate.
+- Cost/scope: £0; GitHub Actions only. No Replit, paid service, provider activation, market/broker access, secrets, live orders, merge, deployment or production migration.
