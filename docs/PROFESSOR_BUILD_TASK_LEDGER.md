@@ -649,3 +649,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR4 remains IN PROGRESS** until both latest exact-head CI results are inspected and tests pass. If failures remain, fix and rerun before DONE.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR4 DONE; TR5 IN PROGRESS
+
+- **TR4 DONE:** deterministic adaptive historical paper backtest implemented in `atlas_market/backtest.py`; tests in `tests/test_adaptive_backtest.py`; package exports verified. Backtest uses only completed-bar prefixes, executes at the following bar's open, long-only/no leverage, applies commission/half-spread/slippage, and reports simulated trades, cash/equity curve, fees, returns, drawdown and open-position state. Future-bar isolation, downtrend exits and no-short behavior are tested.
+- Draft PR #120: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/120`; exact head `3acfaae22c4c7a1eadc9085b9b23edfff5867155`; base PR #119 exact head `2b4b0086907bc4aad3bbb4fb452438786d56d14c`; PR remains draft/unmerged and currently mergeable.
+- Exact-head GitHub Actions push run #48188180902 and PR run #48188187760 both completed success. Push job log confirms **317 passed, 1 warning, 5.47s**. Source read-back confirmed backtest implementation (255 lines), 12 test functions including future-data isolation and exit tests, and package exports.
+- Earlier run #48188060230 failed due literal escaped newline sequences in package exports; exact logs were inspected, defect corrected in commit `3acfaae...`, and both final exact-head runs then passed. Historical failed run remains disclosed.
+- **TR5 IN PROGRESS — intended result:** add fail-closed pre-trade risk controls and an append-only, deterministic paper ledger. Split internally into TR5A risk gate and TR5B paper event/position projection. Synthetic fixtures must never be treated as real market observations; accepted risk-gate test cases will use explicitly labelled delayed test fixtures and a supplied evaluation timestamp.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
