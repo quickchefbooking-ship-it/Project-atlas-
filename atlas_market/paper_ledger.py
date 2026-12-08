@@ -142,7 +142,8 @@ class PaperLedgerStore:
         """Explicitly initialize an isolated paper-ledger database/schema."""
         if not isinstance(db, sqlite3.Connection):
             raise PaperLedgerError("a SQLite connection is required")
-        db.execute(f"""
+        with _atomic(db):
+            db.execute(f"""
             CREATE TABLE IF NOT EXISTS {_TABLE} (
                 tenant_id TEXT NOT NULL,
                 owner_key TEXT NOT NULL,
@@ -167,8 +168,21 @@ class PaperLedgerStore:
                 PRIMARY KEY (tenant_id, owner_key, account_id, sequence),
                 UNIQUE (tenant_id, owner_key, account_id, event_key)
             )
-        """)
-        db.commit()
+            """)
+            db.execute(f"""
+                CREATE TRIGGER IF NOT EXISTS atlas_paper_ledger_no_update
+                BEFORE UPDATE ON {_TABLE}
+                BEGIN
+                    SELECT RAISE(ABORT, 'paper ledger is append-only');
+                END
+            """)
+            db.execute(f"""
+                CREATE TRIGGER IF NOT EXISTS atlas_paper_ledger_no_delete
+                BEFORE DELETE ON {_TABLE}
+                BEGIN
+                    SELECT RAISE(ABORT, 'paper ledger is append-only');
+                END
+            """)
 
     def _scope(self) -> PaperLedgerScope:
         scope = self._scope_provider()
@@ -267,6 +281,13 @@ class PaperLedgerStore:
             raise PaperLedgerError("intent and risk decision types are required")
         if not isinstance(decision.approved, bool):
             raise PaperLedgerError("risk decision approval must be boolean")
+        expected_notional = intent.quantity * intent.reference_price
+        if decision.order_notional != expected_notional:
+            raise PaperLedgerError("risk decision notional does not match the order intent")
+        if decision.reduce_only != (intent.side == "sell"):
+            raise PaperLedgerError("risk decision reduce-only state does not match order side")
+        if any(not isinstance(reason, str) or not reason for reason in decision.reasons):
+            raise PaperLedgerError("risk decision reasons must be non-empty strings")
         scope = self._scope()
         event_type = "order_accepted" if decision.approved else "order_rejected"
         metadata = {
@@ -328,8 +349,14 @@ class PaperLedgerStore:
             ).fetchone()
             if accepted is None:
                 raise PaperLedgerError("a fill requires a previously accepted paper order")
-            if accepted[0] != intent.side or accepted[2] != intent.instrument.instrument_id:
+            if (
+                accepted[0] != intent.side
+                or accepted[2] != intent.instrument.instrument_id
+                or accepted[3] != intent.instrument.asset_class
+            ):
                 raise PaperLedgerError("fill intent does not match the accepted order")
+            if fill_fee > fill_quantity * fill_price:
+                raise PaperLedgerError("fill fee cannot exceed fill notional")
             accepted_quantity = Decimal(accepted[1])
             fill_rows = self._db.execute(
                 f"SELECT quantity FROM {_TABLE} WHERE tenant_id=? AND owner_key=? AND account_id=? "
