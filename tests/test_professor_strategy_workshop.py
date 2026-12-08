@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -35,6 +36,7 @@ def candidate_payload():
         "evaluation_plan": ["Use chronological walk-forward evaluation and include fees, spread and slippage."],
         "failure_modes": ["Reject the hypothesis when results depend on one asset or one market period."],
         "data_requirements": ["Use validated completed OHLCV candles with source and timestamp provenance."],
+        "evidence_citations": [],
         "assumptions": [
             "Use only the requested asset classes and timeframes.",
             "Research proposal only; no executable code, orders, broker access, credentials or external actions.",
@@ -49,11 +51,13 @@ class ProfessorFixtureProvider:
 
     def __init__(self, answer=None):
         self.calls = []
-        self.answer = json.dumps(answer or candidate_payload())
+        self.answer_payload = answer or candidate_payload()
+        self.evidence_ids = []
 
     def respond(self, conversation):
         self.calls.append(conversation)
         if len(self.calls) == 1:
+            self.evidence_ids = re.findall(r'"document_id"\\s*:\\s*"([^"]+)"', conversation.messages[0].content)
             text = json.dumps({
                 "steps": [
                     {"step_id": "research", "objective": "Research the adaptive strategy hypothesis"},
@@ -61,7 +65,9 @@ class ProfessorFixtureProvider:
                 ]
             })
         else:
-            text = self.answer
+            payload = dict(self.answer_payload)
+            payload["evidence_citations"] = self.evidence_ids
+            text = json.dumps(payload)
         return ConversationOutput(text=text, provider="fixture", model="professor-test-v1")
 
 
@@ -80,6 +86,7 @@ def test_strategy_proposal_is_generated_through_professor_reasoning_pipeline():
     assert candidate.execution_enabled is False
     assert candidate.professor_provider == "fixture"
     assert candidate.professor_model == "professor-test-v1"
+    assert candidate.evidence_citations == tuple(provider.evidence_ids)
 
 
 def test_strategy_candidate_rejects_extra_fields_and_executable_code():
@@ -139,6 +146,7 @@ def test_candidate_record_is_non_executable_and_json_serializable():
 
     assert record["execution_enabled"] is False
     assert record["approval_status"] == "pending_review"
+    assert record["evidence_citations"] == []
     assert json.loads(json.dumps(record))["market_scope"] == list(candidate.market_scope)
 
 
