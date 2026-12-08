@@ -17,7 +17,13 @@ import uuid
 from typing import Iterator
 
 from .market_data import Instrument
-from .risk import (\n    PaperOrderIntent,\n    PaperPortfolioSnapshot,\n    PaperRiskConfig,\n    PaperRiskDecision,\n    evaluate_paper_order_risk,\n)
+from .risk import (
+    PaperOrderIntent,
+    PaperPortfolioSnapshot,
+    PaperRiskConfig,
+    PaperRiskDecision,
+    evaluate_paper_order_risk,
+)
 
 
 _TABLE = "atlas_paper_ledger_events"
@@ -298,6 +304,23 @@ class PaperLedgerStore:
             config=config,
         )
         scope = self._scope()
+        current = self._replay(scope)
+        current_positions = {
+            position.instrument_id: (position.asset_class, position.quantity, position.market_value)
+            for position in current.positions
+        }
+        supplied_positions = {
+            position.instrument.instrument_id: (
+                position.instrument.asset_class, position.quantity, position.market_value
+            )
+            for position in portfolio.positions
+        }
+        if (
+            portfolio.cash != current.cash
+            or portfolio.equity != current.equity
+            or supplied_positions != current_positions
+        ):
+            raise PaperLedgerError("risk snapshot must match the current scoped paper-ledger projection")
         event_type = "order_accepted" if decision.approved else "order_rejected"
         metadata = {
             "risk_reasons": list(decision.reasons),
