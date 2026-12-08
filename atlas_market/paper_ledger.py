@@ -157,7 +157,7 @@ class PaperLedgerStore:
                 sequence INTEGER NOT NULL,
                 event_key TEXT NOT NULL,
                 event_type TEXT NOT NULL CHECK (
-                    event_type IN ('opening_balance','order_accepted','order_rejected','fill','mark')
+                    event_type IN ('opening_balance','order_accepted','order_rejected','fill','mark','signal_checkpoint')
                 ),
                 order_key TEXT,
                 instrument_id TEXT,
@@ -487,6 +487,53 @@ class PaperLedgerStore:
                 metadata={"observed_at": observed_key, "simulated_only": True},
             )
 
+    def has_signal_checkpoint(
+        self,
+        instrument: Instrument,
+        *,
+        strategy_version: str,
+        signal_at: datetime,
+    ) -> bool:
+        if not isinstance(instrument, Instrument):
+            raise PaperLedgerError("instrument must be an Instrument")
+        if not isinstance(strategy_version, str) or not strategy_version.strip():
+            raise PaperLedgerError("strategy_version must be non-empty")
+        signal_time = _timestamp(signal_at)
+        scope = self._scope()
+        event_key = f"signal:{strategy_version}:{instrument.instrument_id}:{signal_time}"
+        row = self._db.execute(
+            f"SELECT 1 FROM {_TABLE} WHERE tenant_id=? AND owner_key=? AND account_id=? AND event_key=?",
+            (scope.tenant_id, scope.owner_key, scope.account_id, event_key),
+        ).fetchone()
+        return row is not None
+
+    def record_signal_checkpoint(
+        self,
+        instrument: Instrument,
+        *,
+        strategy_version: str,
+        signal_at: datetime,
+        occurred_at: datetime,
+    ) -> int:
+        """Persist an idempotent cursor for one processed strategy signal."""
+        if not isinstance(instrument, Instrument):
+            raise PaperLedgerError("instrument must be an Instrument")
+        if not isinstance(strategy_version, str) or not strategy_version.strip():
+            raise PaperLedgerError("strategy_version must be non-empty")
+        signal_time = _timestamp(signal_at)
+        scope = self._scope()
+        with _atomic(self._db):
+            return self._insert_event(
+                scope,
+                event_key=f"signal:{strategy_version}:{instrument.instrument_id}:{signal_time}",
+                event_type="signal_checkpoint",
+                occurred_at=_timestamp(occurred_at),
+                instrument_id=instrument.instrument_id,
+                asset_class=instrument.asset_class,
+                side="signal",
+                metadata={"strategy_version": strategy_version, "signal_at": signal_time},
+            )
+
     def _replay(self, scope: PaperLedgerScope) -> PaperLedgerSnapshot:
         rows = self._db.execute(
             f"SELECT sequence,event_type,order_key,instrument_id,asset_class,side,"
@@ -503,6 +550,8 @@ class PaperLedgerStore:
         accepted_orders = rejected_orders = fills = 0
         for row in rows[1:]:
             event_type = row[1]
+            if event_type == "signal_checkpoint":
+                continue
             if event_type == "order_accepted":
                 accepted_orders += 1
                 continue
