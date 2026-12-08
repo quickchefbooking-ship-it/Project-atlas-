@@ -157,7 +157,7 @@ class PaperLedgerStore:
                 sequence INTEGER NOT NULL,
                 event_key TEXT NOT NULL,
                 event_type TEXT NOT NULL CHECK (
-                    event_type IN ('opening_balance','order_accepted','order_rejected','fill')
+                    event_type IN ('opening_balance','order_accepted','order_rejected','fill','mark','signal_checkpoint')
                 ),
                 order_key TEXT,
                 instrument_id TEXT,
@@ -441,6 +441,99 @@ class PaperLedgerStore:
                 metadata={"fill_id": fill_id, "simulated_only": True},
             )
 
+    def record_mark(
+        self,
+        instrument: Instrument,
+        *,
+        price: Decimal,
+        provenance,
+        occurred_at: datetime,
+    ) -> int:
+        """Append a validated mark-to-market event for an existing paper position."""
+        if not isinstance(instrument, Instrument):
+            raise PaperLedgerError("instrument must be an Instrument")
+        mark_price = _decimal(price, "mark price")
+        from .market_data import MarketDataProvenance
+        if not isinstance(provenance, MarketDataProvenance):
+            raise PaperLedgerError("provenance must be MarketDataProvenance")
+        if provenance.venue != instrument.venue:
+            raise PaperLedgerError("mark provenance venue does not match instrument")
+        if provenance.data_status not in {"delayed", "live"}:
+            raise PaperLedgerError("synthetic or indicative data cannot mark a paper position")
+        scope = self._scope()
+        observed_key = provenance.observed_at.isoformat()
+        with _atomic(self._db):
+            snapshot = self._replay(scope)
+            position = next(
+                (item for item in snapshot.positions if item.instrument_id == instrument.instrument_id),
+                None,
+            )
+            if position is None:
+                raise PaperLedgerError("cannot mark an instrument without an open paper position")
+            return self._insert_event(
+                scope,
+                event_key=f"mark:{instrument.instrument_id}:{observed_key}",
+                event_type="mark",
+                occurred_at=_timestamp(occurred_at),
+                instrument_id=instrument.instrument_id,
+                asset_class=instrument.asset_class,
+                side="mark",
+                quantity=position.quantity,
+                price=mark_price,
+                fee=Decimal("0"),
+                source_id=provenance.source_id,
+                source_version=provenance.source_version,
+                data_status=provenance.data_status,
+                metadata={"observed_at": observed_key, "simulated_only": True},
+            )
+
+    def has_signal_checkpoint(
+        self,
+        instrument: Instrument,
+        *,
+        strategy_version: str,
+        signal_at: datetime,
+    ) -> bool:
+        if not isinstance(instrument, Instrument):
+            raise PaperLedgerError("instrument must be an Instrument")
+        if not isinstance(strategy_version, str) or not strategy_version.strip():
+            raise PaperLedgerError("strategy_version must be non-empty")
+        signal_time = _timestamp(signal_at)
+        scope = self._scope()
+        event_key = f"signal:{strategy_version}:{instrument.instrument_id}:{signal_time}"
+        row = self._db.execute(
+            f"SELECT 1 FROM {_TABLE} WHERE tenant_id=? AND owner_key=? AND account_id=? AND event_key=?",
+            (scope.tenant_id, scope.owner_key, scope.account_id, event_key),
+        ).fetchone()
+        return row is not None
+
+    def record_signal_checkpoint(
+        self,
+        instrument: Instrument,
+        *,
+        strategy_version: str,
+        signal_at: datetime,
+        occurred_at: datetime,
+    ) -> int:
+        """Persist an idempotent cursor for one processed strategy signal."""
+        if not isinstance(instrument, Instrument):
+            raise PaperLedgerError("instrument must be an Instrument")
+        if not isinstance(strategy_version, str) or not strategy_version.strip():
+            raise PaperLedgerError("strategy_version must be non-empty")
+        signal_time = _timestamp(signal_at)
+        scope = self._scope()
+        with _atomic(self._db):
+            return self._insert_event(
+                scope,
+                event_key=f"signal:{strategy_version}:{instrument.instrument_id}:{signal_time}",
+                event_type="signal_checkpoint",
+                occurred_at=_timestamp(occurred_at),
+                instrument_id=instrument.instrument_id,
+                asset_class=instrument.asset_class,
+                side="signal",
+                metadata={"strategy_version": strategy_version, "signal_at": signal_time},
+            )
+
     def _replay(self, scope: PaperLedgerScope) -> PaperLedgerSnapshot:
         rows = self._db.execute(
             f"SELECT sequence,event_type,order_key,instrument_id,asset_class,side,"
@@ -457,11 +550,22 @@ class PaperLedgerStore:
         accepted_orders = rejected_orders = fills = 0
         for row in rows[1:]:
             event_type = row[1]
+            if event_type == "signal_checkpoint":
+                continue
             if event_type == "order_accepted":
                 accepted_orders += 1
                 continue
             if event_type == "order_rejected":
                 rejected_orders += 1
+                continue
+            if event_type == "mark":
+                instrument_id = row[3]
+                existing = positions.get(instrument_id)
+                if existing is None:
+                    raise PaperLedgerError("mark event requires an open paper position")
+                mark_price = Decimal(row[7])
+                existing["last_fill_price"] = mark_price
+                existing["market_value"] = existing["quantity"] * mark_price
                 continue
             if event_type != "fill":
                 raise PaperLedgerError("unknown paper ledger event type")

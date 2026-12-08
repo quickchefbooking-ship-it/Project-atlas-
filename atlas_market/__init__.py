@@ -12,6 +12,12 @@ from .adaptive_strategy import (
     AdaptiveStrategyResult,
     evaluate_adaptive_strategy,
 )
+from .paper_trading import (
+    PaperTradingAction,
+    PaperTradingConfig,
+    PaperTradingRunSummary,
+    PaperTradingService,
+)
 from .risk import (
     PaperOrderIntent,
     PaperPortfolioSnapshot,
@@ -64,6 +70,10 @@ __all__ = [
     "PaperOrderIntent",
     "PaperPortfolioSnapshot",
     "PaperPosition",
+    "PaperTradingAction",
+    "PaperTradingConfig",
+    "PaperTradingRunSummary",
+    "PaperTradingService",
     "PaperRiskConfig",
     "PaperRiskDecision",
     "PaperBacktestTrade",
