@@ -687,3 +687,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Exact-head push CI run #48189021938 is **IN PROGRESS**; no pass claimed. **TR5 remains IN PROGRESS** until exact-head CI passes and final logs/read-back are checked.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5B CI failure diagnosed and correction pushed
+
+- Exact-head run #48189021938 failed one test: duplicate fill IDs were detected after cumulative quantity validation, so a repeated full fill returned the quantity-cap error instead of the idempotency error.
+- Retrieved full job log; result was **343 passed, 1 failed, 1 warning**. The failure was isolated to duplicate-fill error ordering; no ledger projection, tenant-scope, persistence, cash or short-position tests failed.
+- Corrected `record_fill` to check the scoped `fill:<fill_id>` event key before cumulative-fill checks. Fix commit `4f1b774209334be74a642f9cb501860db07058ef`.
+- PR #122 latest exact head is now `4f1b774209334be74a642f9cb501860db07058ef`. Exact-head CI listing has not yet returned a run; **TR5B remains IN PROGRESS**, no pass claimed.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
