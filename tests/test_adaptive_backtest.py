@@ -78,7 +78,7 @@ def test_signal_executes_at_next_bar_open_not_signal_bar_close():
     result = run_adaptive_backtest(bars, instrument=INSTRUMENT)
 
     assert result.trades or result.open_position_quantity > 0
-    first_entry = result.trades[0].entry_at if result.trades else result.equity_curve[0].at
+    first_entry = result.trades[0].entry_at if result.trades else result.open_position_entry_at
     assert first_entry == bars[8].start_at.isoformat()
 
 
@@ -89,8 +89,8 @@ def test_future_bars_do_not_change_prior_simulated_entry():
     prefix_result = run_adaptive_backtest(prefix, instrument=INSTRUMENT)
     extended_result = run_adaptive_backtest(extended, instrument=INSTRUMENT)
 
-    prefix_entry = prefix_result.trades[0].entry_at if prefix_result.trades else ""
-    extended_entry = extended_result.trades[0].entry_at if extended_result.trades else ""
+    prefix_entry = prefix_result.trades[0].entry_at if prefix_result.trades else prefix_result.open_position_entry_at
+    extended_entry = extended_result.trades[0].entry_at if extended_result.trades else extended_result.open_position_entry_at
     assert prefix_entry == extended_entry == prefix[8].start_at.isoformat()
 
 
