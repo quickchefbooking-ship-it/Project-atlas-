@@ -658,3 +658,14 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR5 IN PROGRESS — intended result:** add fail-closed pre-trade risk controls and an append-only, deterministic paper ledger. Split internally into TR5A risk gate and TR5B paper event/position projection. Synthetic fixtures must never be treated as real market observations; accepted risk-gate test cases will use explicitly labelled delayed test fixtures and a supplied evaluation timestamp.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5A risk gate implementation checkpoint (verification pending)
+
+- Added `atlas_market/risk.py` with explicit `PaperRiskConfig`, `PaperPosition`, `PaperPortfolioSnapshot`, `PaperOrderIntent` and `PaperRiskDecision`; exported `evaluate_paper_order_risk`.
+- Enforces order notional, per-position, asset-class and portfolio gross-exposure caps; available cash; daily-loss and peak-to-current drawdown limits; idempotency; fresh/future-safe, complete market data; canonical instrument/venue; and internally reconciled portfolio equity.
+- Synthetic and indicative data are rejected for order approval. Sell intents are reduce-only and cannot exceed an existing position. Kill switch blocks new buys but allows valid risk-reducing sells. This is a decision gate only; it creates/submits/fills no order.
+- Tests cover accepted delayed test fixture, synthetic/indicative rejection, stale/future/incomplete data, duplicate keys, notional/cash/concentration/exposure, daily loss, drawdown, kill switch, reduce-only sells, no-short, snapshot consistency and configuration bounds.
+- Draft PR #121: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/121`; exact head `1dd61bdf3a80e40f997ae54efc0b511a95ddced8`; based on PR #120 exact head `3acfaae22c4c7a1eadc9085b9b23edfff5867155`; PR currently mergeable, draft/unmerged.
+- Source read-back: `atlas_market/risk.py` blob `46e05712f99beca5133fb2f46828a701e663b930` (252 lines); `tests/test_paper_risk.py` blob `5024b690bd9515fbf4a36a90053ce128f4496d96` (11 test functions); package export confirmed.
+- Exact-head push CI run #48188531926 is **IN PROGRESS**; no pass claimed. **TR5 remains IN PROGRESS** until final exact-head CI completes and tests are inspected.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
