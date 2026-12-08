@@ -17,7 +17,7 @@ import uuid
 from typing import Iterator
 
 from .market_data import Instrument
-from .risk import PaperOrderIntent, PaperRiskDecision
+from .risk import (\n    PaperOrderIntent,\n    PaperPortfolioSnapshot,\n    PaperRiskConfig,\n    PaperRiskDecision,\n    evaluate_paper_order_risk,\n)
 
 
 _TABLE = "atlas_paper_ledger_events"
@@ -273,21 +273,30 @@ class PaperLedgerStore:
     def record_risk_decision(
         self,
         intent: PaperOrderIntent,
-        decision: PaperRiskDecision,
+        portfolio: PaperPortfolioSnapshot,
         *,
+        evaluated_at: datetime,
         occurred_at: datetime,
-    ) -> int:
-        if not isinstance(intent, PaperOrderIntent) or not isinstance(decision, PaperRiskDecision):
-            raise PaperLedgerError("intent and risk decision types are required")
-        if not isinstance(decision.approved, bool):
-            raise PaperLedgerError("risk decision approval must be boolean")
-        expected_notional = intent.quantity * intent.reference_price
-        if decision.order_notional != expected_notional:
-            raise PaperLedgerError("risk decision notional does not match the order intent")
-        if decision.reduce_only != (intent.side == "sell"):
-            raise PaperLedgerError("risk decision reduce-only state does not match order side")
-        if any(not isinstance(reason, str) or not reason for reason in decision.reasons):
-            raise PaperLedgerError("risk decision reasons must be non-empty strings")
+        config: PaperRiskConfig = PaperRiskConfig(),
+    ) -> PaperRiskDecision:
+        """Re-evaluate risk internally, then append the decision event.
+
+        Callers cannot supply a fabricated approval object to bypass the risk
+        engine; the ledger evaluates the intent against the supplied snapshot.
+        The host must build that snapshot from this scoped ledger projection.
+        """
+        if not isinstance(intent, PaperOrderIntent):
+            raise PaperLedgerError("intent must be a PaperOrderIntent")
+        if not isinstance(portfolio, PaperPortfolioSnapshot):
+            raise PaperLedgerError("portfolio must be a PaperPortfolioSnapshot")
+        if not isinstance(config, PaperRiskConfig):
+            raise PaperLedgerError("config must be a PaperRiskConfig")
+        decision = evaluate_paper_order_risk(
+            intent,
+            portfolio,
+            evaluated_at=evaluated_at,
+            config=config,
+        )
         scope = self._scope()
         event_type = "order_accepted" if decision.approved else "order_rejected"
         metadata = {
@@ -304,7 +313,7 @@ class PaperLedgerStore:
             ).fetchone()
             if not opened:
                 raise PaperLedgerError("paper ledger must be opened before recording orders")
-            return self._insert_event(
+            self._insert_event(
                 scope,
                 event_key="order:" + intent.idempotency_key,
                 event_type=event_type,
@@ -321,6 +330,7 @@ class PaperLedgerStore:
                 data_status=intent.provenance.data_status,
                 metadata=metadata,
             )
+        return decision
 
     def record_fill(
         self,
@@ -348,7 +358,7 @@ class PaperLedgerStore:
             if duplicate_fill:
                 raise DuplicatePaperEvent("paper ledger event key already exists")
             accepted = self._db.execute(
-                f"SELECT side, quantity, instrument_id, asset_class FROM {_TABLE} "
+                f"SELECT side, quantity, price, instrument_id, asset_class, source_id, source_version, data_status, occurred_at FROM {_TABLE} "
                 "WHERE tenant_id=? AND owner_key=? AND account_id=? "
                 "AND event_type='order_accepted' AND order_key=?",
                 (scope.tenant_id, scope.owner_key, scope.account_id, intent.idempotency_key),
@@ -357,12 +367,19 @@ class PaperLedgerStore:
                 raise PaperLedgerError("a fill requires a previously accepted paper order")
             if (
                 accepted[0] != intent.side
-                or accepted[2] != intent.instrument.instrument_id
-                or accepted[3] != intent.instrument.asset_class
+                or Decimal(accepted[1]) != intent.quantity
+                or Decimal(accepted[2]) != intent.reference_price
+                or accepted[3] != intent.instrument.instrument_id
+                or accepted[4] != intent.instrument.asset_class
+                or accepted[5] != intent.provenance.source_id
+                or accepted[6] != intent.provenance.source_version
+                or accepted[7] != intent.provenance.data_status
             ):
                 raise PaperLedgerError("fill intent does not match the accepted order")
             if fill_fee > fill_quantity * fill_price:
                 raise PaperLedgerError("fill fee cannot exceed fill notional")
+            if _timestamp(occurred_at) < accepted[8]:
+                raise PaperLedgerError("fill cannot precede its accepted order")
             accepted_quantity = Decimal(accepted[1])
             fill_rows = self._db.execute(
                 f"SELECT quantity FROM {_TABLE} WHERE tenant_id=? AND owner_key=? AND account_id=? "
