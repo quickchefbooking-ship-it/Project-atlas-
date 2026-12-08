@@ -704,3 +704,14 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR5B remains IN PROGRESS** pending final exact-head CI, source read-back and persistence/replay verification.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5B DONE; TR6 IN PROGRESS
+
+- **TR5B DONE — persistent paper ledger:** final scoped SQLite event ledger verified on exact head. Draft PR #122: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/122`; exact head `58fbb80147c0cc05e677833e711f85e49610453c`; based on PR #121 head `1dd61bdf3a80e40f997ae54efc0b511a95ddced8`; mergeable, draft/unmerged.
+- Exact-head push CI run #48189363659 and PR CI run #48189366713 both completed success. Push log confirms **344 passed, 1 warning, 4.27s**. Final source read-back confirms 540-line ledger module, 12 test functions, internal call to the risk evaluator, scoped projection check, exact accepted-order/fill binding, append-only triggers, restart replay and exports.
+- Security hardening: the ledger now invokes the risk evaluator internally rather than trusting a caller-created approval object; it verifies supplied cash/equity/positions against the current scoped ledger projection inside the write transaction. Fills must match accepted order details/provenance and cannot predate acceptance. Scope provider remains an explicit host-composition boundary; no HTTP route is mounted.
+- Earlier failure #48189021938 (343 passed, 1 failed) was traced to duplicate-fill detection ordering; fixed and reverified on the final exact head. Earlier run #48189363659/66713 is the final success evidence.
+- **TR5 DONE:** risk gate, append-only persistent paper ledger and deterministic replay are now implemented/tested on stacked draft PRs #121/#122. No merge or deployment.
+- **TR6 IN PROGRESS — intended result:** connect the adaptive regime evaluator, pre-trade risk gate and persistent paper ledger through one deterministic paper-trading orchestration service. It must use completed OHLCV only, next-bar-open fills, costs, idempotent order keys and the ledger's internal risk evaluation. No provider/broker/API calls; synthetic data must not be accepted as real market data.
+- **TR7 BLOCKED — provider assessment:** no provider or data licence/eligibility is yet verified for all six asset classes. Unblock via documented free/public read-only provider assessment; do not add paid services, keys or write scopes.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
