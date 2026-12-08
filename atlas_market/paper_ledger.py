@@ -304,23 +304,6 @@ class PaperLedgerStore:
             config=config,
         )
         scope = self._scope()
-        current = self._replay(scope)
-        current_positions = {
-            position.instrument_id: (position.asset_class, position.quantity, position.market_value)
-            for position in current.positions
-        }
-        supplied_positions = {
-            position.instrument.instrument_id: (
-                position.instrument.asset_class, position.quantity, position.market_value
-            )
-            for position in portfolio.positions
-        }
-        if (
-            portfolio.cash != current.cash
-            or portfolio.equity != current.equity
-            or supplied_positions != current_positions
-        ):
-            raise PaperLedgerError("risk snapshot must match the current scoped paper-ledger projection")
         event_type = "order_accepted" if decision.approved else "order_rejected"
         metadata = {
             "risk_reasons": list(decision.reasons),
@@ -336,6 +319,23 @@ class PaperLedgerStore:
             ).fetchone()
             if not opened:
                 raise PaperLedgerError("paper ledger must be opened before recording orders")
+            current = self._replay(scope)
+            current_positions = {
+                position.instrument_id: (position.asset_class, position.quantity, position.market_value)
+                for position in current.positions
+            }
+            supplied_positions = {
+                position.instrument.instrument_id: (
+                    position.instrument.asset_class, position.quantity, position.market_value
+                )
+                for position in portfolio.positions
+            }
+            if (
+                portfolio.cash != current.cash
+                or portfolio.equity != current.equity
+                or supplied_positions != current_positions
+            ):
+                raise PaperLedgerError("risk snapshot must match the current scoped paper-ledger projection")
             self._insert_event(
                 scope,
                 event_key="order:" + intent.idempotency_key,
