@@ -134,6 +134,7 @@ def parse_strategy_candidate(
     *,
     provider: str,
     model: str,
+    allowed_evidence_ids: tuple[str, ...] = (),
 ) -> ProfessorStrategyCandidate:
     """Parse strict JSON; model output is data, never code or authority."""
     if not isinstance(raw, str) or len(raw) > MAX_CANDIDATE_JSON_CHARS:
@@ -164,6 +165,9 @@ def parse_strategy_candidate(
         raise StrategyResearchError("A valid Professor provider identity is required")
     if not isinstance(model, str) or not model.strip() or len(model) > 128:
         raise StrategyResearchError("A valid Professor model identity is required")
+    citations = _text_list(payload["evidence_citations"], "evidence_citations", minimum=0)
+    if set(citations) != set(allowed_evidence_ids) or len(citations) != len(allowed_evidence_ids):
+        raise StrategyResearchError("Professor candidate evidence citations do not match attached approved evidence")
     return ProfessorStrategyCandidate(
         candidate_version="professor-strategy-proposal-v1",
         name=_bounded_text(payload["name"], "name"),
@@ -177,7 +181,7 @@ def parse_strategy_candidate(
         failure_modes=_text_list(payload["failure_modes"], "failure_modes"),
         data_requirements=_text_list(payload["data_requirements"], "data_requirements"),
         assumptions=_text_list(payload["assumptions"], "assumptions"),
-        evidence_citations=_text_list(payload["evidence_citations"], "evidence_citations", minimum=0),
+        evidence_citations=citations,
         professor_provider=provider.strip(),
         professor_model=model.strip(),
     )
@@ -219,7 +223,8 @@ class ProfessorStrategyWorkshop:
             "Produce a research-only strategy candidate. Return ONLY one JSON object "
             "matching this exact schema; no markdown, code, extra keys or commentary.\n"
             + json.dumps(schema, separators=(",", ":"))
-            + "\nThe strategy style is adaptive: it must describe how hypotheses are "
+            + "\nCopy every attached approved evidence document_id exactly into evidence_citations. Do not invent citations.\n"
+            + "The strategy style is adaptive: it must describe how hypotheses are "
             "reassessed across changing regimes rather than assume one fixed market rule. "
             "Do not claim profitability. Distinguish hypotheses from established facts."
         )
@@ -250,4 +255,8 @@ class ProfessorStrategyWorkshop:
             request,
             provider=result.provider or "",
             model=result.model or "",
+            allowed_evidence_ids=tuple(
+                item["document_id"] for item in result.preparation.evidence
+                if isinstance(item, dict) and isinstance(item.get("document_id"), str)
+            ),
         )
