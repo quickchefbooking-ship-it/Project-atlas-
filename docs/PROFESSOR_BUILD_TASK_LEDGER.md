@@ -767,3 +767,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **Unblock action:** identify a free source whose current licence explicitly permits commercial automated algorithmic use, caching/storage, derived signals and required display/redistribution, or obtain written permission from the data owner. No paid tier, API key, account or provider connection activated.
 - **Cost/scope:** £0; read-only research and GitHub documentation only. No Replit, paid service, secret, broker, account, order, merge, deployment or production migration.
 
+### 2026-12-08 — P3.6 test failure diagnosed; evidence-aware candidate correction
+
+- Initial exact-head CI run #48190428358 failed: 1,190 passed, 1 failed. The failure was the Professor reasoning quality gate correctly requiring citations for attached approved evidence; the workshop candidate schema had not preserved those document IDs.
+- A second run #48190604996 also failed for the same reason. Full job log exposed `goal_coverage=0.867` and findings: attached evidence document IDs not cited; draft-only status was also noted. This is an expected Professor safety gate, not a market-engine failure.
+- Corrected the candidate contract to require an `evidence_citations` field, explicitly instruct Professor to copy exact approved document IDs without invention, preserve citations in the returned record, and update the fixture provider to derive citations from the actual Professor evidence context.
+- Added defensive validation for non-string market/timeframe values and test coverage. Latest PR #124 exact head `1b964b684ed896a8e6b61221c889a442ad5d938b`; exact-head push CI run #48190852596 is **IN PROGRESS**. Earlier failing runs remain historical; no pass claimed for the latest head.
+- **P3.6 remains IN PROGRESS** until latest exact-head CI passes and source/test read-back is complete.
+- **Cost/scope:** £0; GitHub Actions/free workflow only. No Replit, paid AI, provider activation, data/broker access, secrets, live orders, merge, deployment or production migration.
