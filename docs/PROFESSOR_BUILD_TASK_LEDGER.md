@@ -732,3 +732,13 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - PR #123 latest exact-head CI is pending; **TR6 remains IN PROGRESS**. Do not mark complete until all orchestration assertions pass on exact head.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR6 DONE; TR7 IN PROGRESS
+
+- **TR6 DONE — end-to-end paper orchestration:** `atlas_market/paper_trading.py` connects adaptive strategy, internal risk evaluation and the scoped persistent paper ledger for multiple instruments. It processes chronological completed-bar prefixes, marks existing positions, uses next-bar-open simulated fills with costs, records deterministic signal checkpoints, skips repeated batches and attempts safe recovery of an accepted-but-unfilled order.
+- Paper ledger now supports append-only mark-to-market and signal-checkpoint events; no update/delete paths. Synthetic/indicative data cannot approve orders or mark held positions. No broker, market provider, HTTP order route or live execution is present.
+- Draft PR #123: `https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/123`; exact head `687fb1eaa67932480269a6549f3932d4568e8a4e`; base PR #122 exact head `58fbb80147c0cc05e677833e711f85e49610453c`; mergeable, draft/unmerged.
+- Exact-head push CI run #48190246940 and PR CI run #48190254497 both completed success. Push job log confirms **353 passed, 1 warning, 10.21s**. Final source read-back confirms strategy prefix, next-bar-open fill, internal risk/ledger call, signal checkpoints, mark-to-market support and package exports. Seven end-to-end test functions cover buy/exit, two-asset portfolio, synthetic rejection, kill switch, repeated-batch idempotency, missing instrument metadata and incomplete candles.
+- Initial PR #123 run #48190132358 failed with 346 passed/7 failed because the test module omitted `OHLCVBar`; the import was added and both final exact-head CI runs passed.
+- **TR7 IN PROGRESS — intended result:** research and document free/public read-only market-data sources and their current access/licensing/limitations for crypto, FX, equities/ETFs, indices and commodities. No provider key, paid API, account or write scope; do not enable live provider until suitability and terms are verified.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
