@@ -235,7 +235,12 @@ class ProfessorStrategyWorkshop:
             approved_memory=approved_memory,
         )
         if result.status != "ready" or result.critique is None or not result.critique.accepted_for_delivery:
-            raise StrategyResearchError("Professor's reasoning review did not accept the strategy proposal")
+            findings = () if result.critique is None else result.critique.findings
+            coverage = None if result.critique is None else result.critique.goal_coverage
+            raise StrategyResearchError(
+                "Professor's reasoning review did not accept the strategy proposal "
+                f"(status={result.status}, goal_coverage={coverage}, findings={findings})"
+            )
         return parse_strategy_candidate(
             result.answer,
             request,
