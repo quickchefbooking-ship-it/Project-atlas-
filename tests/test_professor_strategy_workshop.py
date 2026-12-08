@@ -140,3 +140,21 @@ def test_candidate_record_is_non_executable_and_json_serializable():
     assert record["execution_enabled"] is False
     assert record["approval_status"] == "pending_review"
     assert json.loads(json.dumps(record))["market_scope"] == list(candidate.market_scope)
+
+
+def test_research_request_rejects_non_string_scope_values():
+    with pytest.raises(ValueError, match="unsupported"):
+        StrategyResearchRequest(objective=OBJECTIVE, market_scope=(["crypto"],))
+    with pytest.raises(ValueError, match="unsupported"):
+        StrategyResearchRequest(objective=OBJECTIVE, timeframes=([ "1h" ],))
+
+
+def test_candidate_parser_rejects_non_string_market_scope_values():
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    payload = candidate_payload()
+    payload["market_scope"][0] = ["crypto"]
+
+    with pytest.raises(StrategyResearchError, match="market scope"):
+        parse_strategy_candidate(
+            json.dumps(payload), request, provider="fixture", model="fixture-v1"
+        )
