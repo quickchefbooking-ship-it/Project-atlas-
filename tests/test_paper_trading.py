@@ -6,6 +6,7 @@ from atlas_market import (
     AdaptiveStrategyConfig,
     Instrument,
     MarketDataProvenance,
+    OHLCVBar,
     PaperLedgerScope,
     PaperLedgerStore,
     PaperTradingConfig,
