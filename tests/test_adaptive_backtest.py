@@ -168,3 +168,25 @@ def test_backtest_requires_ordered_validated_market_data():
     bars[1], bars[2] = bars[2], bars[1]
     with pytest.raises(MarketDataValidationError, match="out of order"):
         run_adaptive_backtest(bars, instrument=INSTRUMENT)
+
+
+
+def test_downtrend_closes_existing_long_position_at_next_bar_open():
+    reversal = make_bars(UP[:12] + [110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100])
+    result = run_adaptive_backtest(reversal, instrument=INSTRUMENT)
+
+    assert result.closed_trade_count == 1
+    trade = result.trades[0]
+    assert trade.entry_at == reversal[8].start_at.isoformat()
+    assert trade.exit_at > trade.entry_at
+    assert trade.entry_fee > 0
+    assert trade.exit_fee > 0
+    assert trade.net_pnl < (trade.exit_price - trade.entry_price) * trade.quantity
+
+
+def test_downtrend_does_not_create_short_positions():
+    result = run_adaptive_backtest(make_bars(DOWN), instrument=INSTRUMENT)
+
+    assert result.closed_trade_count == 0
+    assert result.open_position_quantity == 0
+    assert result.fees_paid == 0
