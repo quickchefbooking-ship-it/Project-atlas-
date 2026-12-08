@@ -36,10 +36,10 @@ def candidate_payload():
         "failure_modes": ["Reject the hypothesis when results depend on one asset or one market period."],
         "data_requirements": ["Use validated completed OHLCV candles with source and timestamp provenance."],
         "assumptions": [
-            "Use only requested asset classes and timeframes.",
+            "Use only the requested asset classes and timeframes.",
             "Research proposal only; no executable code, orders, broker access, credentials or external actions.",
             "Include explicit failure modes, validation steps and risk controls.",
-            "Generated hypotheses are not approved memory or a production strategy."
+            "Do not treat generated hypotheses as approved memory or a production strategy."
         ],
     }
 
