@@ -50,11 +50,19 @@ class StrategyResearchRequest:
             raise ValueError("objective must contain 1-1000 characters")
         if not isinstance(self.market_scope, tuple) or not self.market_scope:
             raise ValueError("market_scope must be a non-empty tuple")
-        if len(set(self.market_scope)) != len(self.market_scope) or not set(self.market_scope) <= ASSET_CLASSES:
+        if (
+            any(not isinstance(item, str) for item in self.market_scope)
+            or len(set(self.market_scope)) != len(self.market_scope)
+            or not set(self.market_scope) <= ASSET_CLASSES
+        ):
             raise ValueError("market_scope contains unsupported or duplicate asset classes")
         if not isinstance(self.timeframes, tuple) or not self.timeframes:
             raise ValueError("timeframes must be a non-empty tuple")
-        if len(set(self.timeframes)) != len(self.timeframes) or not set(self.timeframes) <= TIMEFRAMES:
+        if (
+            any(not isinstance(item, str) for item in self.timeframes)
+            or len(set(self.timeframes)) != len(self.timeframes)
+            or not set(self.timeframes) <= TIMEFRAMES
+        ):
             raise ValueError("timeframes contains unsupported or duplicate intervals")
         if self.strategy_style != "adaptive":
             raise ValueError("Only the adaptive strategy research style is currently supported")
@@ -136,9 +144,19 @@ def parse_strategy_candidate(
         raise StrategyResearchError("Professor's strategy candidate did not match the required schema")
     scope = payload["market_scope"]
     intervals = payload["timeframes"]
-    if not isinstance(scope, list) or set(scope) != set(request.market_scope) or len(scope) != len(request.market_scope):
+    if (
+        not isinstance(scope, list)
+        or any(not isinstance(item, str) for item in scope)
+        or set(scope) != set(request.market_scope)
+        or len(scope) != len(request.market_scope)
+    ):
         raise StrategyResearchError("Professor's candidate changed the requested market scope")
-    if not isinstance(intervals, list) or set(intervals) != set(request.timeframes) or len(intervals) != len(request.timeframes):
+    if (
+        not isinstance(intervals, list)
+        or any(not isinstance(item, str) for item in intervals)
+        or set(intervals) != set(request.timeframes)
+        or len(intervals) != len(request.timeframes)
+    ):
         raise StrategyResearchError("Professor's candidate changed the requested timeframes")
     if not isinstance(provider, str) or not provider.strip() or len(provider) > 64:
         raise StrategyResearchError("A valid Professor provider identity is required")
