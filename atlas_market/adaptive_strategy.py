@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from .market_data import MarketDataValidationError, OHLCVBar, validate_series
+from .market_data import Instrument, MarketDataValidationError, OHLCVBar, validate_series
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,8 @@ def _empty_result() -> AdaptiveStrategyResult:
 def evaluate_adaptive_strategy(
     bars: Sequence[OHLCVBar],
     config: AdaptiveStrategyConfig = AdaptiveStrategyConfig(),
+    *,
+    instrument: Instrument | None = None,
 ) -> AdaptiveStrategyResult:
     """Classify a validated OHLCV series and select a research policy.
 
@@ -108,17 +110,24 @@ def evaluate_adaptive_strategy(
         raise MarketDataValidationError("bars must be an ordered OHLCV sequence")
     if not isinstance(config, AdaptiveStrategyConfig):
         raise MarketDataValidationError("config must be an AdaptiveStrategyConfig")
+    if instrument is not None and not isinstance(instrument, Instrument):
+        raise MarketDataValidationError("instrument must be an Instrument or None")
     if not bars:
         return _empty_result()
 
     validated = validate_series(bars)
     completed = tuple(bar for bar in validated if bar.complete)
     first = validated[0]
+    if instrument is not None:
+        if instrument.instrument_id != first.instrument_id:
+            raise MarketDataValidationError("instrument metadata does not match the OHLCV series")
+        if any(bar.provenance.venue != instrument.venue for bar in validated):
+            raise MarketDataValidationError("instrument venue does not match OHLCV provenance")
     latest = completed[-1] if completed else None
     source = (latest or first).provenance
     common = {
         "instrument_id": first.instrument_id,
-        "asset_class": None,
+        "asset_class": instrument.asset_class if instrument is not None else None,
         "interval": first.interval,
         "source_id": source.source_id,
         "source_version": source.source_version,
