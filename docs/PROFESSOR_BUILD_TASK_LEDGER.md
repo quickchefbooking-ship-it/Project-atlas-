@@ -715,3 +715,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **TR7 BLOCKED — provider assessment:** no provider or data licence/eligibility is yet verified for all six asset classes. Unblock via documented free/public read-only provider assessment; do not add paid services, keys or write scopes.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — P3.6 IN PROGRESS: Professor-owned strategy learning boundary
+
+- **Task ID:** P3.6
+- **Intended result:** establish the trading arm as a governed capability of THE PROFESSOR, not an independent strategy brain. Audit the existing Professor reasoning/learning/session architecture and market prototype; identify the correct integration seam so strategies are proposed, tested, evaluated and versioned through Professor-owned learning, with explicit approval before any strategy becomes eligible for paper simulation.
+- **Architecture correction:** the isolated market implementation is research/test infrastructure only. It must not be treated as the source of strategy intelligence or autonomous learning. Trading arm may execute only a Professor-approved, versioned strategy artifact in paper mode.
+- **Current evidence:** market TR3–TR5 code exists on stacked draft PRs #119–#122. Professor core is distributed across existing branches/PRs; main has no atlas_core/professor.py at the guessed path. No claim of integrated learning.
+- **Safe scope:** read-only audit of existing Professor branches and isolated code/docs changes only. No merge, deployment, production migration, secrets, paid AI, broker/provider connection, live orders or external write actions.
+- **Cost:** £0.
+- **Next action:** identify the current Professor core branch/PR and its governed learning APIs, then design/implement a small adapter that submits strategy candidates to that learning workflow rather than promoting strategies locally.
