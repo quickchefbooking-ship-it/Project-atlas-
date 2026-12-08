@@ -166,3 +166,26 @@ def test_candidate_parser_rejects_non_string_market_scope_values():
         parse_strategy_candidate(
             json.dumps(payload), request, provider="fixture", model="fixture-v1"
         )
+
+
+def test_candidate_parser_rejects_invented_evidence_citations():
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    payload = candidate_payload()
+    payload["evidence_citations"] = ["invented-document"]
+
+    with pytest.raises(StrategyResearchError, match="do not match"):
+        parse_strategy_candidate(
+            json.dumps(payload), request, provider="fixture", model="fixture-v1",
+            allowed_evidence_ids=("approved-document",),
+        )
+
+
+def test_candidate_parser_requires_every_attached_evidence_citation():
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    payload = candidate_payload()
+
+    with pytest.raises(StrategyResearchError, match="do not match"):
+        parse_strategy_candidate(
+            json.dumps(payload), request, provider="fixture", model="fixture-v1",
+            allowed_evidence_ids=("approved-document",),
+        )
