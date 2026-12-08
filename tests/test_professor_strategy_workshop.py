@@ -57,7 +57,7 @@ class ProfessorFixtureProvider:
     def respond(self, conversation):
         self.calls.append(conversation)
         if len(self.calls) == 1:
-            self.evidence_ids = re.findall(r'"document_id"\\s*:\\s*"([^"]+)"', conversation.messages[0].content)
+            self.evidence_ids = re.findall(r'"document_id"\s*:\s*"([^"]+)"', conversation.messages[0].content)
             text = json.dumps({
                 "steps": [
                     {"step_id": "research", "objective": "Research the adaptive strategy hypothesis"},
