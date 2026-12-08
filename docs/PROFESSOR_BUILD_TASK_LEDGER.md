@@ -695,3 +695,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - PR #122 latest exact head is now `4f1b774209334be74a642f9cb501860db07058ef`. Exact-head CI listing has not yet returned a run; **TR5B remains IN PROGRESS**, no pass claimed.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5B risk-bypass hardening and latest CI checkpoint
+
+- Tightened the paper-ledger boundary after source audit: `record_risk_decision` now invokes `evaluate_paper_order_risk` internally rather than accepting a caller-supplied approval object. It checks supplied cash/equity/positions against the current scoped ledger projection inside the same SQLite transaction before appending the decision.
+- Fill acceptance is now bound to the exact accepted order side, quantity, reference price, instrument/asset class, source ID/version and data-quality status; fills cannot predate the accepted order. Duplicate fill keys are checked before cumulative quantity caps.
+- Updated tests to route orders through the ledger's internal risk evaluation, cover a kill-switch rejection, forged/stale portfolio projection rejection, and no-short sell rejection.
+- Latest PR #122 head: `58fbb80147c0cc05e677833e711f85e49610453c`. Exact-head push CI run #48189363659 and PR CI run #48189366713 are both **IN PROGRESS**. No pass claimed.
+- **TR5B remains IN PROGRESS** pending final exact-head CI, source read-back and persistence/replay verification.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
