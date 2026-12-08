@@ -783,3 +783,10 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Latest code commit `d208fa6f9af992c8b75afcc11f764cebbe8fb8f8`; latest test commit / PR #124 exact head `6bb8a30b605db671770f97b606aff092e339f080`. Exact-head push CI run #48190983760 is **IN PROGRESS**. PR #124 remains draft/unmerged; mergeability is currently false while the latest checks run.
 - **P3.6 remains IN PROGRESS** until exact-head CI passes and final source read-back is confirmed.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid AI, provider activation, data/broker access, secrets, live orders, merge, deployment or production migration.
+
+### 2026-12-08 — P3.6 evidence-gate fixture correction (latest CI pending)
+
+- Exact-head run #48190983760 still failed with the same evidence-citation gate. Inspection showed the test fixture extracted IDs from the first (planning) provider prompt, while the evidence-bearing final answer prompt is the second provider call.
+- Updated the fixture to extract exact document IDs from the final answer prompt before producing its JSON candidate. This mirrors the real provider contract: cite the evidence supplied to the answer-generation stage.
+- Latest PR #124 exact head `56858d0d180056b21f5c91ffb8c168d855876218`; exact-head push run #48191129446 is **IN PROGRESS**. No pass claimed.
+- **Cost/scope:** £0; GitHub Actions only. No paid services, external providers, market/broker access, live trading, merge, deployment or production migration.
