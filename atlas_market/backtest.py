@@ -95,6 +95,8 @@ class AdaptiveBacktestResult:
     trades: tuple[PaperBacktestTrade, ...]
     equity_curve: tuple[PaperEquityPoint, ...]
     open_position_quantity: Decimal
+    open_position_entry_at: str | None
+    open_position_entry_price: Decimal | None
     unrealized_pnl: Decimal
     simulated_only: bool = True
     live_execution_enabled: bool = False
@@ -246,5 +248,7 @@ def run_adaptive_backtest(
         trades=tuple(trades),
         equity_curve=tuple(equity_curve),
         open_position_quantity=quantity,
+        open_position_entry_at=entry_at or None,
+        open_position_entry_price=entry_price if quantity > 0 else None,
         unrealized_pnl=unrealized_pnl,
     )
