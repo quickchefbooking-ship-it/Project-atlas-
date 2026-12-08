@@ -751,3 +751,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Exact-head push CI run #48190428358 is **IN PROGRESS**. No test pass claimed. PR-triggered CI listing is not yet available. PR currently reports mergeable=false while checks/branch calculation are pending.
 - This is a first Professor-owned proposal layer, not yet persistent strategy review or paper-arm integration. Next task after verification: persist candidate artifacts and independent review through Professor's tenant-governed learning workflow, then attach reproducible backtest evidence before any paper strategy activation.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid AI, new provider activation, market-data/broker access, secrets, live orders, merge, deployment or production migration.
+
+### 2026-12-08 — TR6 final verification
+
+- **TR6 DONE:** multi-asset paper orchestration integrated in PR #123. Final exact head `687fb1eaa67932480269a6549f3932d4568e8a4e`; push CI run #48190246940 and PR CI run #48190254497 both succeeded. Push log confirms **353 passed, 1 warning, 10.21s**. Exact-head source read-back verified.
+- The first run #48190132358 failed only because the test fixture module omitted the `OHLCVBar` import; correction commit `687fb1e...` and both final exact-head checks passed.
+- The orchestration persists strategy signal checkpoints, uses chronological completed-bar prefixes and next-bar-open simulated fills, marks held positions, applies costs and routes all order decisions through the ledger's internal risk evaluator. Repeated batch replay skips already processed signal checkpoints. Synthetic data is rejected for new orders and cannot mark held positions.
+- PR #123 remains draft/unmerged. No provider, broker, account or live execution integration is present.
+
