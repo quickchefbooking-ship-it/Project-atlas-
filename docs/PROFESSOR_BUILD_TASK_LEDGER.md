@@ -724,3 +724,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **Safe scope:** read-only audit of existing Professor branches and isolated code/docs changes only. No merge, deployment, production migration, secrets, paid AI, broker/provider connection, live orders or external write actions.
 - **Cost:** £0.
 - **Next action:** identify the current Professor core branch/PR and its governed learning APIs, then design/implement a small adapter that submits strategy candidates to that learning workflow rather than promoting strategies locally.
+
+### 2026-12-08 — TR6 first CI failure diagnosed and corrected
+
+- PR #123 initial exact-head run #48190132358 failed during the new orchestration tests: `tests/test_paper_trading.py` omitted the `OHLCVBar` fixture-model import. The log showed **346 passed, 7 failed**, all seven failures caused by the same NameError before orchestration assertions ran.
+- Added the missing import in commit `687fb1eaa67932480269a6549f3932d4568e8a4e`. This is a test-fixture import correction; no runtime logic was changed.
+- PR #123 latest exact-head CI is pending; **TR6 remains IN PROGRESS**. Do not mark complete until all orchestration assertions pass on exact head.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
