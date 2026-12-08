@@ -669,3 +669,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Exact-head push CI run #48188531926 is **IN PROGRESS**; no pass claimed. **TR5 remains IN PROGRESS** until final exact-head CI completes and tests are inspected.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR5A DONE; TR5B IN PROGRESS
+
+- **TR5A DONE — pre-trade risk gate:** fail-closed risk policy implemented in `atlas_market/risk.py` and exported. Exact-head PR #121 push run #48188531926 and PR run #48188552261 both completed success; push log confirms **332 passed, 1 warning, 5.37s**. Source read-back confirmed the risk module, kill switch, reduce-only sell boundary, synthetic-data rejection, package exports and 11 risk test functions.
+- Draft PR #121 exact head `1dd61bdf3a80e40f997ae54efc0b511a95ddced8`; based on PR #120 exact head `3acfaae22c4c7a1eadc9085b9b23edfff5867155`; mergeable, draft/unmerged.
+- Risk behavior: buy approvals require valid fresh delayed/live data, completed candle, unique idempotency key, sufficient cash and all order/position/asset-class/portfolio/daily-loss/drawdown limits. Synthetic/indicative data rejected. Sells are reduce-only; kill switch permits valid risk-reducing sells while blocking buys. Risk evaluator returns a decision only and does not create/submit/fill orders.
+- **TR5B IN PROGRESS — intended result:** append-only paper event ledger with deterministic replay and idempotency, simulated cash/positions/fills, and explicit separation from broker/account APIs. Inspect existing tenant identity/storage patterns before selecting a persistence boundary; no unscoped or caller-selected cross-tenant ledger access.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
