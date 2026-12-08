@@ -640,3 +640,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Implementation uses a closed-bar prefix and executes only at the next bar open; long-only/no leverage; explicit commission, half-spread and slippage; reports simulated cash, equity, drawdown, fees, closed trades and open position. No broker/API/provider/persistence path.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
 
+### 2026-12-08 — TR4 CI failure diagnosed and corrected; latest verification pending
+
+- First exact-head run #48188060230 failed during test collection. Retrieved job log showed a syntax error in `atlas_market/__init__.py`: literal backslash-n sequences were written into the export block. This was an implementation defect, not a test or dependency failure.
+- Corrected the package export file in commit `3acfaae22c4c7a1eadc9085b9b23edfff5867155`; source read-back confirms the literal escape sequences are gone.
+- Added additional regression tests for long-position exit on a later downtrend and explicit prohibition of short positions (test commit `902c0ce32e6991eb90eeec83f2ed4141ddb5fd9d`).
+- Latest PR #120 exact head is `3acfaae22c4c7a1eadc9085b9b23edfff5867155`. Exact-head push run #48188180902 and pull-request run #48188187760 are both **IN PROGRESS**. Earlier failing runs are retained as historical evidence; no success claim is made for the latest head.
+- **TR4 remains IN PROGRESS** until both latest exact-head CI results are inspected and tests pass. If failures remain, fix and rerun before DONE.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
