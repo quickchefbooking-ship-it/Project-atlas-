@@ -197,13 +197,13 @@ def test_sell_fill_reduces_existing_position_and_records_realised_pnl():
     db, store = make_store()
     open_account(store)
     buy = make_intent(quantity="2", price="100", key="buy-1")
-    store.record_risk_decision(buy, approved(order), occurred_at=NOW)
+    store.record_risk_decision(buy, approved(buy), occurred_at=NOW)
     store.record_fill(
         buy, fill_id="buy-fill", quantity=Decimal("2"),
         price=Decimal("100"), fee=Decimal("2"), occurred_at=NOW,
     )
     sell = make_intent(side="sell", quantity="1", price="100", key="sell-1")
-    store.record_risk_decision(sell, approved(order), occurred_at=NOW)
+    store.record_risk_decision(sell, approved(sell), occurred_at=NOW)
     store.record_fill(
         sell, fill_id="sell-fill", quantity=Decimal("1"),
         price=Decimal("110"), fee=Decimal("1"), occurred_at=NOW,
