@@ -20,6 +20,14 @@ from .risk import (
     PaperRiskDecision,
     evaluate_paper_order_risk,
 )
+from .paper_ledger import (
+    DuplicatePaperEvent,
+    PaperLedgerError,
+    PaperLedgerPosition,
+    PaperLedgerScope,
+    PaperLedgerSnapshot,
+    PaperLedgerStore,
+)
 from .market_data import (
     ASSET_CLASSES,
     DATA_STATUSES,
@@ -47,6 +55,12 @@ __all__ = [
     "MarketDataProvenance",
     "MarketDataValidationError",
     "OHLCVBar",
+    "DuplicatePaperEvent",
+    "PaperLedgerError",
+    "PaperLedgerPosition",
+    "PaperLedgerScope",
+    "PaperLedgerSnapshot",
+    "PaperLedgerStore",
     "PaperOrderIntent",
     "PaperPortfolioSnapshot",
     "PaperPosition",
