@@ -602,3 +602,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 
 **Safety/cost scope:** GitHub/free tools only; £0. No Replit, paid market-data/API credits, broker credentials, account access, order routes, real orders, deployment, merge, production migration or external write action.
 
+### 2026-12-08 — TR2 DONE; TR3 IN PROGRESS
+
+- **TR2 DONE — source/gap audit:** inspected `atlas_market/market_data.py`, `tests/test_market_data.py`, `atlas_market/api_contract.py`, the PR #69 paper-only build directive and the complete #70–#76 change stack. The existing model exposes canonical `OHLCVBar` values as finite `Decimal`, canonical instrument identity, validated ordered series, provenance, quality labels and incomplete-bar flags. Existing fixture coverage spans synthetic equity, FX and crypto only. The market API is read-only and explicitly synthetic.
+- **Missing components confirmed:** no strategy/backtest/paper/risk implementation branch or open PR was found by branch/PR search. PR #69 describes but does not implement adaptive regime detection, strategy registry, realistic backtesting, paper order/fill ledger or risk gates. No live market provider or actual broker integration is present in this market stack.
+- **TR3 IN PROGRESS — intended result:** add a pure, deterministic, multi-asset adaptive regime/policy evaluator consuming only validated completed OHLCV candles. It will return research-only classifications (trend, range, high-volatility/risk-off, transition, insufficient data), preserve source provenance, use Decimal arithmetic, and never create orders or call providers.
+- **Implementation base:** isolated branch from PR #76 exact head `40c43953b4ebc9866b885a8017bb5e9205c0301e` (`atlas/market-watchlist-response-contract`); do not modify or merge the existing stack.
+- **Acceptance:** unit tests for insufficient/incomplete history, deterministic output, each regime, malformed/mixed series rejection, Decimal-only metrics, multi-asset support and provenance; exact-head CI must pass before DONE.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account data, live orders, deployment, merge, production migration or external write action.
+
