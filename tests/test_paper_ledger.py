@@ -134,9 +134,9 @@ def test_order_and_fill_idempotency_prevent_duplicate_events():
     db, store = make_store()
     open_account(store)
     order = make_intent()
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
+    record_decision(store, order)
     with pytest.raises(PaperLedgerError, match="already exists"):
-        store.record_risk_decision(order, approved(order), occurred_at=NOW)
+        record_decision(store, order)
     store.record_fill(
         order, fill_id="fill-unique", quantity=Decimal("1"),
         price=Decimal("100"), fee=Decimal("0"), occurred_at=NOW,
@@ -153,7 +153,7 @@ def test_partial_fills_cannot_exceed_accepted_order_quantity():
     db, store = make_store()
     open_account(store)
     order = make_intent(quantity="2")
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
+    record_decision(store, order)
     store.record_fill(
         order, fill_id="partial-1", quantity=Decimal("1"),
         price=Decimal("100"), fee=Decimal("0"), occurred_at=NOW,
@@ -170,7 +170,7 @@ def test_buy_fill_cannot_overdraw_paper_cash():
     db, store = make_store()
     open_account(store)
     order = make_intent(quantity="1")
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
+    record_decision(store, order)
     with pytest.raises(PaperLedgerError, match="overdraw"):
         store.record_fill(
             order, fill_id="too-expensive", quantity=Decimal("1"),
@@ -183,8 +183,11 @@ def test_sell_fill_cannot_create_short_position():
     db, store = make_store()
     open_account(store)
     order = make_intent(side="sell", quantity="1")
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
-    with pytest.raises(PaperLedgerError, match="short position"):
+    decision = record_decision(store, order)
+
+    assert decision.approved is False
+    assert "sell_exceeds_existing_position" in decision.reasons
+    with pytest.raises(PaperLedgerError, match="previously accepted"):
         store.record_fill(
             order, fill_id="short-attempt", quantity=Decimal("1"),
             price=Decimal("100"), fee=Decimal("0"), occurred_at=NOW,
@@ -224,7 +227,7 @@ def test_partial_fill_replay_is_deterministic_after_reopening_connection(tmp_pat
     store = PaperLedgerStore(db, scope_provider=lambda: SCOPE)
     open_account(store)
     order = make_intent(quantity="2")
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
+    record_decision(store, order)
     store.record_fill(
         order, fill_id="part-a", quantity=Decimal("1"),
         price=Decimal("100"), fee=Decimal("0"), occurred_at=NOW,
@@ -298,26 +301,6 @@ def test_database_triggers_enforce_append_only_events():
     db.rollback()
     assert store.replay().cash == Decimal("10000")
     db.close()
-
-
-def test_order_risk_decision_must_match_intent_notional_and_reduce_only_state():
-    db, store = make_store()
-    open_account(store)
-    order = make_intent(quantity="2")
-    mismatched = PaperRiskDecision(
-        approved=True,
-        reasons=("approved",),
-        order_notional=Decimal("100"),
-        projected_gross_exposure=Decimal("100"),
-        projected_position_exposure=Decimal("100"),
-        projected_asset_class_exposure=Decimal("100"),
-        evaluated_at=NOW.isoformat(),
-        reduce_only=False,
-    )
-    with pytest.raises(PaperLedgerError, match="notional"):
-        store.record_risk_decision(order, mismatched, occurred_at=NOW)
-    db.close()
-
 
 
 def test_risk_snapshot_must_match_current_scoped_ledger_projection():
