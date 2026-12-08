@@ -16,7 +16,7 @@ import sqlite3
 import uuid
 from typing import Iterator
 
-from .market_data import Instrument, MarketDataValidationError
+from .market_data import Instrument
 from .risk import PaperOrderIntent, PaperRiskDecision
 
 
