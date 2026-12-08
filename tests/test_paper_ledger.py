@@ -11,7 +11,8 @@ from atlas_market import (
     PaperLedgerScope,
     PaperLedgerStore,
     PaperOrderIntent,
-    PaperRiskDecision,
+    PaperPortfolioSnapshot,
+    PaperPosition,
 )
 
 
@@ -53,33 +54,31 @@ def make_intent(side="buy", quantity="1", price="100", key="order-1"):
     )
 
 
-def approved(order=None):
-    order = order or make_intent()
-    notional = order.quantity * order.reference_price
-    return PaperRiskDecision(
-        approved=True,
-        reasons=("approved",),
-        order_notional=notional,
-        projected_gross_exposure=notional,
-        projected_position_exposure=notional,
-        projected_asset_class_exposure=notional,
-        evaluated_at=NOW.isoformat(),
-        reduce_only=order.side == "sell",
+def make_portfolio(store, *, kill=False):
+    snapshot = store.replay()
+    return PaperPortfolioSnapshot(
+        cash=snapshot.cash,
+        equity=snapshot.equity,
+        peak_equity=snapshot.equity,
+        daily_pnl=Decimal("0"),
+        positions=tuple(
+            PaperPosition(
+                BTC,
+                position.quantity,
+                position.market_value,
+            )
+            for position in snapshot.positions
+        ),
+        kill_switch_active=kill,
     )
 
 
-def rejected(order=None):
-    order = order or make_intent()
-    notional = order.quantity * order.reference_price
-    return PaperRiskDecision(
-        approved=False,
-        reasons=("kill_switch_active",),
-        order_notional=notional,
-        projected_gross_exposure=Decimal("0"),
-        projected_position_exposure=Decimal("0"),
-        projected_asset_class_exposure=Decimal("0"),
-        evaluated_at=NOW.isoformat(),
-        reduce_only=order.side == "sell",
+def record_decision(store, order, *, kill=False):
+    return store.record_risk_decision(
+        order,
+        make_portfolio(store, kill=kill),
+        evaluated_at=NOW,
+        occurred_at=NOW,
     )
 
 
@@ -91,7 +90,7 @@ def test_append_only_ledger_replays_buy_fill_and_reconciles_cash_equity():
     db, store = make_store()
     open_account(store)
     order = make_intent()
-    store.record_risk_decision(order, approved(order), occurred_at=NOW)
+    record_decision(store, order)
     store.record_fill(
         order, fill_id="fill-1", quantity=Decimal("1"),
         price=Decimal("101"), fee=Decimal("1"), occurred_at=NOW,
@@ -117,7 +116,7 @@ def test_rejected_risk_decision_is_audited_but_cannot_be_filled():
     db, store = make_store()
     open_account(store)
     order = make_intent()
-    store.record_risk_decision(order, rejected(order), occurred_at=NOW)
+    record_decision(store, order, kill=True)
 
     snapshot = store.replay()
     assert snapshot.rejected_orders == 1
@@ -197,13 +196,13 @@ def test_sell_fill_reduces_existing_position_and_records_realised_pnl():
     db, store = make_store()
     open_account(store)
     buy = make_intent(quantity="2", price="100", key="buy-1")
-    store.record_risk_decision(buy, approved(buy), occurred_at=NOW)
+    record_decision(store, buy)
     store.record_fill(
         buy, fill_id="buy-fill", quantity=Decimal("2"),
         price=Decimal("100"), fee=Decimal("2"), occurred_at=NOW,
     )
     sell = make_intent(side="sell", quantity="1", price="100", key="sell-1")
-    store.record_risk_decision(sell, approved(sell), occurred_at=NOW)
+    record_decision(store, sell)
     store.record_fill(
         sell, fill_id="sell-fill", quantity=Decimal("1"),
         price=Decimal("110"), fee=Decimal("1"), occurred_at=NOW,
@@ -263,13 +262,23 @@ def test_store_requires_opening_balance_before_order_and_schema_is_explicit():
     db = sqlite3.connect(":memory:")
     store = PaperLedgerStore(db, scope_provider=lambda: SCOPE)
     order = make_intent()
+    empty_state = PaperPortfolioSnapshot(
+        cash=Decimal("10000"),
+        equity=Decimal("10000"),
+        peak_equity=Decimal("10000"),
+        daily_pnl=Decimal("0"),
+    )
     with pytest.raises(sqlite3.OperationalError):
-        store.record_risk_decision(order, approved(order), occurred_at=NOW)
+        store.record_risk_decision(
+            order, empty_state, evaluated_at=NOW, occurred_at=NOW
+        )
 
     # Explicit initialization is required; the constructor itself does not mutate schema.
     PaperLedgerStore.initialize_schema(db)
     with pytest.raises(PaperLedgerError, match="must be opened"):
-        store.record_risk_decision(order, approved(order), occurred_at=NOW)
+        store.record_risk_decision(
+            order, empty_state, evaluated_at=NOW, occurred_at=NOW
+        )
     db.close()
 
 
@@ -307,4 +316,22 @@ def test_order_risk_decision_must_match_intent_notional_and_reduce_only_state():
     )
     with pytest.raises(PaperLedgerError, match="notional"):
         store.record_risk_decision(order, mismatched, occurred_at=NOW)
+    db.close()
+
+
+
+def test_risk_snapshot_must_match_current_scoped_ledger_projection():
+    db, store = make_store()
+    open_account(store)
+    order = make_intent()
+    forged = PaperPortfolioSnapshot(
+        cash=Decimal("1000000"),
+        equity=Decimal("1000000"),
+        peak_equity=Decimal("1000000"),
+        daily_pnl=Decimal("0"),
+    )
+    with pytest.raises(PaperLedgerError, match="must match"):
+        store.record_risk_decision(
+            order, forged, evaluated_at=NOW, occurred_at=NOW
+        )
     db.close()
