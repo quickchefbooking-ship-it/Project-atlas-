@@ -65,6 +65,7 @@ class ProfessorFixtureProvider:
                 ]
             })
         else:
+            self.evidence_ids = sorted(set(re.findall(r'"document_id"\s*:\s*"([^"]+)"', conversation.messages[0].content)))
             payload = dict(self.answer_payload)
             payload["evidence_citations"] = self.evidence_ids
             text = json.dumps(payload)
