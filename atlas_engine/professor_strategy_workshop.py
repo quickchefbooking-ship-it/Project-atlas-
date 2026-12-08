@@ -25,7 +25,7 @@ TIMEFRAMES = frozenset({"5m", "15m", "1h", "4h", "1d", "1w"})
 _REQUIRED_FIELDS = frozenset({
     "name", "hypothesis", "market_scope", "timeframes",
     "entry_hypotheses", "exit_hypotheses", "risk_controls",
-    "evaluation_plan", "failure_modes", "data_requirements", "assumptions",
+    "evaluation_plan", "failure_modes", "data_requirements", "assumptions", "evidence_citations",
 })
 _FORBIDDEN_MARKERS = re.compile(
     r"\b(api[_ -]?key|secret|password|private key|broker credential|"
@@ -82,6 +82,7 @@ class ProfessorStrategyCandidate:
     failure_modes: tuple[str, ...]
     data_requirements: tuple[str, ...]
     assumptions: tuple[str, ...]
+    evidence_citations: tuple[str, ...]
     professor_provider: str
     professor_model: str
     reasoning_status: str = "ready"
@@ -103,6 +104,7 @@ class ProfessorStrategyCandidate:
             "failure_modes": list(self.failure_modes),
             "data_requirements": list(self.data_requirements),
             "assumptions": list(self.assumptions),
+            "evidence_citations": list(self.evidence_citations),
             "professor_provider": self.professor_provider,
             "professor_model": self.professor_model,
             "reasoning_status": self.reasoning_status,
@@ -175,6 +177,7 @@ def parse_strategy_candidate(
         failure_modes=_text_list(payload["failure_modes"], "failure_modes"),
         data_requirements=_text_list(payload["data_requirements"], "data_requirements"),
         assumptions=_text_list(payload["assumptions"], "assumptions"),
+        evidence_citations=_text_list(payload["evidence_citations"], "evidence_citations", minimum=0),
         professor_provider=provider.strip(),
         professor_model=model.strip(),
     )
@@ -210,6 +213,7 @@ class ProfessorStrategyWorkshop:
             "failure_modes": ["condition that invalidates the hypothesis"],
             "data_requirements": ["validated data requirement"],
             "assumptions": ["explicit assumption"],
+            "evidence_citations": ["exact document_id values from Professor approved evidence; use an empty array only when no evidence is attached"],
         }
         context = (
             "Produce a research-only strategy candidate. Return ONLY one JSON object "
