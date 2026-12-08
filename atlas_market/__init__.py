@@ -1,6 +1,13 @@
 """Isolated, read-only market-data contracts for Atlas Market Intelligence."""
 
-from .backtest import (\n    AdaptiveBacktestConfig,\n    AdaptiveBacktestResult,\n    PaperBacktestTrade,\n    PaperEquityPoint,\n    run_adaptive_backtest,\n)\nfrom .adaptive_strategy import (
+from .backtest import (
+    AdaptiveBacktestConfig,
+    AdaptiveBacktestResult,
+    PaperBacktestTrade,
+    PaperEquityPoint,
+    run_adaptive_backtest,
+)
+from .adaptive_strategy import (
     AdaptiveStrategyConfig,
     AdaptiveStrategyResult,
     evaluate_adaptive_strategy,
@@ -23,17 +30,22 @@ from .synthetic import build_synthetic_market_snapshot
 __all__ = [
     "ASSET_CLASSES",
     "DATA_STATUSES",
-    "AdaptiveBacktestConfig",\n    "AdaptiveBacktestResult",\n    "AdaptiveStrategyConfig",
+    "AdaptiveBacktestConfig",
+    "AdaptiveBacktestResult",
+    "AdaptiveStrategyConfig",
     "AdaptiveStrategyResult",
     "ChartPoint",
     "Instrument",
     "MarketDataProvenance",
     "MarketDataValidationError",
-    "OHLCVBar",\n    "PaperBacktestTrade",\n    "PaperEquityPoint",
+    "OHLCVBar",
+    "PaperBacktestTrade",
+    "PaperEquityPoint",
     "WatchlistItem",
     "build_synthetic_market_snapshot",
     "build_watchlist_read_model",
-    "evaluate_adaptive_strategy",\n    "run_adaptive_backtest",
+    "evaluate_adaptive_strategy",
+    "run_adaptive_backtest",
     "serialize_watchlist_read_model",
     "validate_series",
 ]
