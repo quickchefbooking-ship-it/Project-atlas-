@@ -143,11 +143,20 @@ def test_incomplete_latest_candle_is_excluded_from_calculation():
     ],
 )
 def test_same_adaptive_policy_contract_supports_every_market_class(asset_class, instrument_id):
+    instrument = Instrument(
+        instrument_id=instrument_id,
+        symbol="TEST",
+        display_name="Test instrument",
+        asset_class=asset_class,
+        venue="DEMO",
+        quote_currency="USD",
+    )
     result = evaluate_adaptive_strategy(
-        make_series(UP, asset_class=asset_class, instrument_id=instrument_id)
+        make_series(UP, asset_class=asset_class, instrument_id=instrument_id),
+        instrument=instrument,
     )
 
-    assert result.asset_class is None  # instrument metadata remains canonical in the input contract
+    assert result.asset_class == asset_class
     assert result.instrument_id == instrument_id
     assert result.regime == "trending_up"
     assert result.execution_enabled is False
@@ -195,3 +204,28 @@ def test_strategy_requires_validated_ordered_ohlcv_series():
 
     with pytest.raises(MarketDataValidationError, match="out of order"):
         evaluate_adaptive_strategy(bars)
+
+
+
+def test_instrument_metadata_must_match_series_identity_and_venue():
+    wrong_id = Instrument(
+        instrument_id="equity:other.demo",
+        symbol="OTHER",
+        display_name="Other instrument",
+        asset_class="equity",
+        venue="DEMO",
+        quote_currency="USD",
+    )
+    with pytest.raises(MarketDataValidationError, match="does not match"):
+        evaluate_adaptive_strategy(make_series(UP), instrument=wrong_id)
+
+    wrong_venue = Instrument(
+        instrument_id="crypto:btc-usd.demo",
+        symbol="BTC/USD",
+        display_name="Bitcoin / US Dollar",
+        asset_class="crypto",
+        venue="OTHER",
+        quote_currency="USD",
+    )
+    with pytest.raises(MarketDataValidationError, match="venue"):
+        evaluate_adaptive_strategy(make_series(UP), instrument=wrong_venue)
