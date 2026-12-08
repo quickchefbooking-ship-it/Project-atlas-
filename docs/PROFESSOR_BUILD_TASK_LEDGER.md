@@ -584,3 +584,21 @@ Every task must have an owner (Professor build engine), a status, evidence, and 
 - **P5.48 BLOCKED:** local runtime smoke is not authorized/available. PR #84 dirty, no canonical clean branch; no local checkout/target, and no production migrations/deployment allowed. Unblock requires maintainer source selection/reconciliation, owner authorization for loopback smoke with a fresh disposable DB, and migration/backup review if any existing DB is used (not permitted now).
 - **Cost/scope:** GitHub-only read/documentation; £0. No code deployment, merge, DB migration execution, secret, payment, provider activation or external write.
 - **Next:** continue safe repository audit on a later run; do not initiate runtime until the blockers are explicitly resolved.
+
+## 2026-12-08 — TRADING track (adaptive, multi-asset, paper-only)
+
+This track is separate from THE PROFESSOR core and from business Finance/subscription billing. Professor may later read verified market research; it must not own or bypass the trading engine, data-quality gates, risk controls or paper ledger.
+
+| ID | Task | Status | Evidence / current state | Next action |
+|---|---|---|---|---|
+| TR1 | Reconcile existing market-intelligence foundation and exact-head CI | DONE | Open draft PRs #69–#76 inspected. PR #70 head `014d394a9c42ab451e329ebea84d102b60f3ff98`, #71 `ed051ec0c6294b9785be5c02e96a015f175085de`, #72 `d1745f8a05555da738f36da2038663e26840b955`, #73 `7072c52717e43e6952689427c18ad65fe9404d47`, #74 `c9515a6b6e00af7364c8fe8d79975ed2e5b57164`, #75 `dc0d7f6c3ae5b505508c10c5a8d2fe9bbd8ced0b`, #76 `40c43953b4ebc9866b885a8017bb5e9205c0301e`; exact-head PR CI runs #44238307131, #44240121535, #44245736695, #44295599440, #44335210685, #44350186993, #44390312814 all completed success. Corresponding push CI runs also succeeded. PRs remain draft/unmerged. | Preserve branch stack; do not merge/deploy. |
+| TR2 | Audit adaptive strategy, backtesting, paper execution and risk-engine gaps | IN PROGRESS | Branch searches for strategy/backtest/risk/Bitcoin returned no matching implementation branches; PR search found no separate backtest/strategy implementation. Existing PR #70–#76 provide synthetic data/read-only watchlist contracts only. Roadmap PR #69 specifies but does not implement strategy lab, realistic backtesting, paper execution ledger or risk engine. | Inspect current market-data interfaces and test conventions; implement the smallest deterministic, pure adaptive-regime/strategy-policy slice on an isolated branch. |
+| TR3 | Implement reproducible adaptive multi-asset strategy policy | NOT STARTED | Must consume validated canonical OHLCV only; explicit insufficient-data and high-volatility risk-off states; no orders or broker writes. | Start only after TR2 source audit. |
+| TR4 | Implement realistic deterministic backtest harness | NOT STARTED | Must account for fees/spread/slippage and chronological train/test separation; no look-ahead. | Follow strategy-policy verification. |
+| TR5 | Implement paper ledger and pre-trade risk gates | NOT STARTED | Simulated balances/orders/fills only; idempotent replay, exposure/loss limits, kill switch; no broker order API. | Follow backtest verification. |
+| TR6 | Provider and runtime assessment | BLOCKED | No live market provider, licensed feed, broker access or approved runtime is verified. Synthetic fixture data is not market evidence. | Unblock with provider terms/eligibility and approved read-only or free public data source assessment; never request secrets or activate write scopes. |
+
+**Selected configuration:** adaptive strategy; multi-asset scope (equities, ETFs, FX, crypto, indices and commodities), staged by validated data/provider support. Initial algorithm implementation remains provider-independent and paper-only.
+
+**Safety/cost scope:** GitHub/free tools only; £0. No Replit, paid market-data/API credits, broker credentials, account access, order routes, real orders, deployment, merge, production migration or external write action.
+
