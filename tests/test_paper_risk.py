@@ -126,13 +126,13 @@ def test_buy_rejects_order_size_cash_and_concentration_breaches():
     too_large = assess(intent(quantity="30"), portfolio())
     no_cash = assess(
         intent(quantity="1"),
-        portfolio(cash="50", equity="10000", peak="10000"),
+        portfolio(cash="50", equity="50", peak="50"),
         PaperRiskConfig(max_order_notional="2000", max_position_fraction="1",
                         max_asset_class_fraction="1", max_portfolio_gross_fraction="1"),
     )
     position_cap = assess(
         intent(quantity="2"),
-        portfolio(cash="8000", equity="10000", peak="10000",
+        portfolio(cash="8100", equity="10000", peak="10000",
                   positions=(position(quantity="19", value="1900"),)),
     )
 
@@ -144,7 +144,7 @@ def test_buy_rejects_order_size_cash_and_concentration_breaches():
 def test_asset_class_and_portfolio_exposure_limits_are_enforced():
     class_cap = assess(
         intent(instrument=ETH),
-        portfolio(cash="5000", equity="10000", peak="10000",
+        portfolio(cash="6000", equity="10000", peak="10000",
                   positions=(position(BTC, quantity="40", value="4000"),)),
         PaperRiskConfig(max_asset_class_fraction="0.40"),
     )
@@ -181,7 +181,7 @@ def test_kill_switch_still_allows_reduce_only_sell():
 
 
 def test_sell_cannot_create_a_short_position():
-    state = portfolio(cash="9000", equity="10000", peak="10000",
+    state = portfolio(cash="9800", equity="10000", peak="10000",
                        positions=(position(quantity="2", value="200"),))
     result = assess(intent(side="sell", quantity="3"), state)
 
