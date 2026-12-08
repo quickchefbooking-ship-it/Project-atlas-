@@ -611,3 +611,13 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - **Acceptance:** unit tests for insufficient/incomplete history, deterministic output, each regime, malformed/mixed series rejection, Decimal-only metrics, multi-asset support and provenance; exact-head CI must pass before DONE.
 - **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid feed, broker credentials, account data, live orders, deployment, merge, production migration or external write action.
 
+### 2026-12-08 — TR3 implementation checkpoint (verification pending)
+
+- Added `atlas_market/adaptive_strategy.py` and exported `AdaptiveStrategyConfig`, `AdaptiveStrategyResult`, `evaluate_adaptive_strategy` from `atlas_market/__init__.py`.
+- Added `tests/test_adaptive_strategy.py` covering trend-up/down, range-bound, high-volatility risk-off, insufficient history, incomplete candle exclusion, all six supported asset classes, provenance/order validation, config bounds and instrument identity/venue checks.
+- Isolated branch: `atlas/adaptive-multi-asset-regime-engine-2026-12-08`; draft PR #119 based on PR #76 exact head `40c43953b4ebc9866b885a8017bb5e9205c0301e`.
+- Current exact PR head: `2b4b0086907bc4aad3bbb4fb452438786d56d14c`. Commits include strategy module `1aa2e44543179366ae2a9a5a0ce3c7d5148b8444`, exports `52ac26722603af1ea9e7e7c3ace1bc3f1712c1d8`, and final tests `2b4b0086907bc4aad3bbb4fb452438786d56d14c`.
+- Exact-head push CI run `48187716062` is currently **IN PROGRESS**; dependency setup passed and test step is running. No pass claimed. PR-triggered run listing has not appeared yet.
+- **TR3 remains IN PROGRESS** until exact-head CI passes and source read-back confirms final contents. No order execution or provider connection exists in this slice.
+- **Cost/scope:** £0; GitHub/free workflow only. No Replit, paid data, broker credentials, account access, live orders, merge, deployment, production migration or external write action.
+
