@@ -23,6 +23,7 @@ The default state for every new arm is **planned / disabled**. A department is n
 - PR #126 adds the bounded `adaptive_regime_v1` declarative strategy specification and an adapter that converts only independently approved candidates into a paper-only, execution-disabled configuration. Exact-head CI run #48235170343: 1,228 passed, 1 warning.
 - PR #123 contains a separate adaptive paper-trading engine with risk and ledger foundations. It is not yet connected to Professor's approved candidate/review flow.
 - No live broker, order execution or real market feed is enabled. Commercial/automated-use market-data rights remain unresolved.
+- The adapter-to-engine mapping, risk-policy boundary, market-data licensing gate and deterministic simulation test matrix are documented in `docs/PROFESSOR_PAPER_ENGINE_INTEGRATION.md` on PR #129.
 
 **Next trading gate:** reconcile the draft branch stack, wire the approved Professor specification to the paper engine, and run deterministic synthetic-fixture simulations with fees, slippage, position limits and walk-forward evaluation. Do not claim a strategy has an edge without out-of-sample evidence.
 
