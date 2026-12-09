@@ -8,10 +8,11 @@ The default state for every new arm is **planned / disabled**. A department is n
 
 ## Verified status by arm
 
+- A consolidated cross-arm review branch is now open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/129. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. Exact-head combined CI and security checks are pending; no merge or deployment has occurred.
 ### Professor / central platform
 
 - The Professor reasoning pipeline, evidence-linked evaluation, tenant memory and lesson review foundations exist in the Atlas repository.
-- The department registry currently marks Professor active. Other specialist departments remain planned.
+- The department registry currently marks Professor active. Other specialist departments remain planned. Draft PR #128 registers Customer Operations as a confidential, Professor-dependent department in `planned` state (1,197 tests passed); no CRM connector or outbound action is enabled.
 - The Professor strategy workshop is draft PR #124; exact-head CI previously passed 1,195 tests.
 - No hosted provider or public login configuration is proven active by these repository checks.
 
