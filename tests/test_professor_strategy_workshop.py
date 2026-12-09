@@ -27,7 +27,7 @@ def candidate_payload():
             "multiple asset classes when market regimes are tested rather than assumed."
         ),
         "market_scope": [
-            "crypto", "equities", "forex", "commodities", "indices", "fixed_income"
+            "crypto", "equities", "forex", "commodities", "indices"
         ],
         "timeframes": ["1h", "4h", "1d"],
         "strategy_specification": {
