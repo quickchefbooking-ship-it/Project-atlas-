@@ -878,3 +878,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Exact-head CI run #48237687083 passed: **1,197 passed, 1 warning, 0 failures**.
 - Added `customer-operations` to the department registry for CRM, lead intake, support triage and sales follow-up drafts. Customer data is classified confidential; access requires its own tenant scope and depends on Professor.
 - Lifecycle remains `planned`; no connector, handler, customer data access, outbound messaging or external write action is enabled. This records the first AI employee roadmap without falsely marking the business arm operational.
+
+
+### 2026-12-09 — Quick Chef source-only verification report
+
+- Replit source update separated current catalogue projection from three historical `editorialNutrition` records, preserved the historical values/labels and added regression coverage. It also updated the existing Diabetes paid-content endpoint's OpenAPI contract. The generated client remains unchanged because Orval fails before reading the spec: `execa@9.6.1` expects a default export from installed `cross-spawn@8.0.0`.
+- Read-only verification results: catalogue sync 4/4; historical nutrition/paid-content 1/1; paid-content API route tests 4/4; TypeScript passed; OpenAPI YAML parsed and internal references resolved.
+- Remaining Quick Chef results: Diabetes billing/API suite 87/89; full suite 1,521/1,534. Failures include two API expectations (expected 503, received 409), two Phase 4 registration tests, eight password-reset length-boundary tests, and stale £4.99 checkout-copy assertions (with some overlapping browser-group counts).
+- No serialized-response schema test has been run yet. Generated client has not been regenerated. The latest verification made no additional file changes.
+- The production `/chef-subscription` 404 remains because the published build is older than the workspace deep-link fix. No publish, live Stripe, production data access, billing activation or migration was performed.
