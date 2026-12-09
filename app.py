@@ -411,6 +411,30 @@ def identity_me(principal=Depends(require_verified_principal)):
     }
 
 
+def _registered_route_pairs(application) -> set[tuple[str, str]]:
+    """Flatten routes from FastAPI and nested included routers for readiness checks."""
+    pending = [application]
+    visited: set[int] = set()
+    registered: set[tuple[str, str]] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        for route in getattr(current, "routes", ()) or ():
+            path = getattr(route, "path", None)
+            methods = getattr(route, "methods", None) or ()
+            if isinstance(path, str):
+                registered.update(
+                    (method, path) for method in methods if isinstance(method, str)
+                )
+            for attribute in ("router", "app"):
+                nested = getattr(route, attribute, None)
+                if nested is not None and hasattr(nested, "routes"):
+                    pending.append(nested)
+    return registered
+
+
 @app.get("/identity/login-readiness")
 def identity_login_readiness():
     """Expose non-secret deployment readiness for hosted OIDC login.
@@ -436,11 +460,7 @@ def identity_login_readiness():
         ("GET", "/identity/callback"),
         ("POST", "/identity/logout"),
     )
-    registered_routes = {
-        (method, getattr(route, "path", None))
-        for route in app.routes
-        for method in (getattr(route, "methods", None) or ())
-    }
+    registered_routes = _registered_route_pairs(app)
     missing_routes = [
         f"{method} {path}"
         for method, path in required_login_routes
