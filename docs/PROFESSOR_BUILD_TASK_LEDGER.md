@@ -897,3 +897,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - PR #129 is open, draft and mergeable. It remains unmerged and undeployed.
 - The independent paper engine PR #123 still does not contain Professor's reasoning/identity modules. The paper-only adapter contract is ready, but actual simulator wiring awaits a reviewed branch reconciliation; no broker or live order authority exists.
 - Quick Chef's second Replit repair request is still running at the latest check. The first source-only pass has verified the catalogue projection, historical nutrition preservation, paid-content endpoint tests and TypeScript; full suite remains 1,521/1,534 pending the requested repair. The production deep-link fix remains unpublished.
+
+
+### 2026-12-09 — Quick Chef second repair focused checks
+
+- Replit Agent reports the two Diabetes billing tests now use explicit TEST-mode service fixtures and stale-mode 409 coverage; targeted billing tests passed **4/4**.
+- Password policy now targets the recorded 15-character minimum with no local 15-character maximum; focused password suites passed **194/194** while retaining Clerk/provider checks.
+- Phase 4 registration tests passed **4/4** using valid fixture passwords and preserving email verification/session-finalization checks.
+- Checkout-copy tests passed without changing the 499-pence monthly price.
+- Remaining: rendered password-reset interaction test rerun, Orval generation after the scoped execa/cross-spawn override, full API suite, TypeScript recheck and final full Quick Chef suite. The app remains unpublished and no Stripe/live/production action has occurred.
