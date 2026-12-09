@@ -8,7 +8,7 @@ The default state for every new arm is **planned / disabled**. A department is n
 
 ## Verified status by arm
 
-- A consolidated cross-arm review branch is open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-//pull/129. Exact head `26507bd4b05a4d2b442f4a77ce0ffbc92d95af94`: core CI #48239438102 passed **1,235 tests, 5 warnings, 0 failures**; security audit #48239430698 passed both dependency and static-analysis jobs. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. No merge or deployment has occurred.
+- A consolidated cross-arm review branch is open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/129. Exact head `26507bd4b05a4d2b442f4a77ce0ffbc92d95af94`: core CI #48239438102 passed **1,235 tests, 5 warnings, 0 failures**; security audit #48239430698 passed both dependency and static-analysis jobs. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. No merge or deployment has occurred.
 ### Professor / central platform
 
 - The Professor reasoning pipeline, evidence-linked evaluation, tenant memory and lesson review foundations exist in the Atlas repository.
