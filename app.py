@@ -1079,7 +1079,7 @@ def run_server() -> None:
     """Start the development server without exposing an unauthenticated local instance."""
     import uvicorn
 
-    host = "0.0.0.0" if API_REQUIRE_AUTH else "127.0.0.1"
+    host = "127.0.0.1"
     uvicorn.run("app:app", host=host, port=8000, reload=False)
 
 
