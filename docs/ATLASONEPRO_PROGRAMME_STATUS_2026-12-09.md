@@ -47,7 +47,7 @@ The registry and Octopus plan provide the department architecture:
 - Trading
 - Velvet
 
-Only Professor is active. The first AI employee roadmap identifies Sales & Customer Operations as an early workflow.
+Only Professor is active. The first AI employee roadmap identifies Sales & Customer Operations as an early workflow. Draft PR #128 now registers `customer-operations` as a confidential, Professor-dependent department in `planned` state (1,197 tests passed); no CRM connector or outbound action is enabled.
 
 **Proposed operating sequence:**
 1. Customer Operations / CRM: lead intake, support triage, customer history and follow-up drafts.
