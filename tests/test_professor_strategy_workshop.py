@@ -27,9 +27,20 @@ def candidate_payload():
             "multiple asset classes when market regimes are tested rather than assumed."
         ),
         "market_scope": [
-            "crypto", "equities", "forex", "commodities", "indices", "fixed_income"
+            "crypto", "equities", "forex", "commodities", "indices"
         ],
         "timeframes": ["1h", "4h", "1d"],
+        "strategy_specification": {
+            "family": "adaptive_regime_v1",
+            "fast_window": 3,
+            "slow_window": 8,
+            "momentum_window": 5,
+            "trend_threshold_bps": 50,
+            "momentum_threshold_bps": 20,
+            "high_volatility_threshold_bps": 400,
+            "direction": "long_only",
+            "signal_timing": "next_completed_bar_open",
+        },
         "entry_hypotheses": ["Test trend continuation only after a completed-bar regime confirmation."],
         "exit_hypotheses": ["Exit when the observed regime invalidates the original entry hypothesis."],
         "risk_controls": ["Bound exposure, daily loss, drawdown and liquidity before any paper simulation."],
@@ -189,4 +200,57 @@ def test_candidate_parser_requires_every_attached_evidence_citation():
         parse_strategy_candidate(
             json.dumps(payload), request, provider="fixture", model="fixture-v1",
             allowed_evidence_ids=("approved-document",),
+        )
+
+
+def test_professor_candidate_contains_a_bounded_declarative_strategy_specification():
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    candidate = parse_strategy_candidate(
+        json.dumps(candidate_payload()), request, provider="fixture", model="fixture-v1"
+    )
+
+    spec = candidate.strategy_specification
+    assert spec.family == "adaptive_regime_v1"
+    assert spec.fast_window == 3
+    assert spec.slow_window == 8
+    assert spec.momentum_window == 5
+    assert spec.trend_threshold_bps == 50
+    assert spec.momentum_threshold_bps == 20
+    assert spec.high_volatility_threshold_bps == 400
+    assert spec.direction == "long_only"
+    assert spec.signal_timing == "next_completed_bar_open"
+    assert candidate.to_record()["strategy_specification"]["fast_window"] == 3
+
+
+@pytest.mark.parametrize("field,value", [
+    ("family", "arbitrary_python"),
+    ("direction", "short_and_long"),
+    ("signal_timing", "immediate_market_order"),
+    ("fast_window", True),
+    ("fast_window", 1),
+    ("slow_window", 3),
+    ("momentum_window", 0),
+    ("trend_threshold_bps", 0),
+    ("momentum_threshold_bps", 501),
+    ("high_volatility_threshold_bps", 2001),
+])
+def test_strategy_specification_rejects_unsupported_or_unsafe_values(field, value):
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    payload = candidate_payload()
+    payload["strategy_specification"][field] = value
+
+    with pytest.raises(StrategyResearchError):
+        parse_strategy_candidate(
+            json.dumps(payload), request, provider="fixture", model="fixture-v1"
+        )
+
+
+def test_strategy_specification_rejects_extra_executable_fields():
+    request = StrategyResearchRequest(objective=OBJECTIVE)
+    payload = candidate_payload()
+    payload["strategy_specification"]["code"] = "place_order()"
+
+    with pytest.raises(StrategyResearchError, match="specification"):
+        parse_strategy_candidate(
+            json.dumps(payload), request, provider="fixture", model="fixture-v1"
         )
