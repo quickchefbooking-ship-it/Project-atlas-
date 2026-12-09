@@ -799,3 +799,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Correction commit: dfea075d74fa52d76a91544628d9f93a61881455. PR #124 exact head now points to this commit. Exact-head push CI run #48191801811 is IN PROGRESS; no pass claimed.
 - P3.6 remains IN PROGRESS until this exact-head run passes and source/test read-back is confirmed. Persistent strategy candidate storage and independent review remain queued behind this gate.
 - Cost/scope: £0; GitHub Actions only. No Replit, paid service, provider activation, market/broker access, secrets, live orders, merge, deployment or production migration.
+
+
+### 2026-12-09 — P3.6 citation prompt parser alignment (verification pending)
+
+- Run #48191801811 confirmed the new citation list was present in the prompt but used a plain JSON string array, while the fixture intentionally extracts evidence provenance as document_id objects. This left the fixture's generated answer without citations and the strict Professor critique correctly held it.
+- Changed the main pipeline prompt to provide the exact approved citation list as JSON objects containing document_id. The first implementation hit a Python 3.11 f-string syntax error; corrected by building the JSON citation list in a separate variable before composing the prompt.
+- Current PR #124 head: 2f13276f83dcb432ccab936f43581bf4c958a779. Exact-head push CI run #48192081876 is IN PROGRESS. P3.6 remains IN PROGRESS; no pass claimed.
+- Cost/scope unchanged: £0, GitHub only; no provider activation, market/broker access, secrets, live orders, merge, deployment or production migration.
