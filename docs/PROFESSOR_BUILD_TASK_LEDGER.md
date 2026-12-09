@@ -906,3 +906,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Phase 4 registration tests passed **4/4** using valid fixture passwords and preserving email verification/session-finalization checks.
 - Checkout-copy tests passed without changing the 499-pence monthly price.
 - Remaining: rendered password-reset interaction test rerun, Orval generation after the scoped execa/cross-spawn override, full API suite, TypeScript recheck and final full Quick Chef suite. The app remains unpublished and no Stripe/live/production action has occurred.
+
+
+### 2026-12-09 — Professor research now consumes approved tenant memory
+
+- Consolidated PR #129 adds an optional `TenantProfessorMemoryRepository` to `ProfessorStrategyResearchService`.
+- The service verifies the memory repository uses the same issuer, subject and tenant as the strategy repository; it retrieves only approved, unexpired, non-superseded memories through the repository's `memory:read` authorization and passes those records to the existing Professor reasoning workshop.
+- Raw caller-supplied memory is not accepted. If no memory repository is supplied, the workshop receives an empty approved-memory context.
+- Tests cover approved versus pending memory, cross-owner and cross-tenant rejection, and missing `memory:read` scope.
+- Exact-head CI run #48239941464 passed: **1,238 passed, 5 warnings, 0 failures**. Exact-head security audit #48239941246 passed both jobs.
