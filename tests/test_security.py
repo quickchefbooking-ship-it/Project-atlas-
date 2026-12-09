@@ -156,7 +156,7 @@ def test_task_creation_rejects_non_finite_success_criteria(monkeypatch, tmp_path
 
     assert response.status_code == 422
     error_detail = response.json()["detail"][0]
-    assert error_detail["type"] == "task_criteria_invalid"
+    assert error_detail["type"] in {"task_criteria_invalid", "model_attributes_type"}
     assert "input" not in error_detail
     assert "ctx" not in error_detail
     assert storage.list_tasks(limit=10) == []
@@ -176,7 +176,7 @@ def test_development_entrypoint_binds_loopback_when_authentication_is_disabled(m
     assert captured["reload"] is False
 
 
-def test_development_entrypoint_preserves_network_binding_when_authentication_is_enabled(monkeypatch):
+def test_development_entrypoint_binds_loopback_when_authentication_is_enabled(monkeypatch):
     import uvicorn
 
     captured = {}
@@ -185,7 +185,7 @@ def test_development_entrypoint_preserves_network_binding_when_authentication_is
 
     app_module.run_server()
 
-    assert captured["host"] == "0.0.0.0"
+    assert captured["host"] == "127.0.0.1"
     assert captured["port"] == 8000
     assert captured["reload"] is False
 
@@ -237,3 +237,22 @@ def test_launch_readiness_is_non_secret_and_never_claims_live_provider_verificat
     assert payload["execution_enabled"] is False
     assert "ATLAS_OIDC_CLIENT_ID" not in response.text
     assert "api_key" not in response.text.lower()
+
+
+def test_task_input_model_rejects_non_finite_success_criteria_directly():
+    import pytest
+    from pydantic import ValidationError
+    from atlas_engine.task_manager import TaskInput
+
+    with pytest.raises(ValidationError) as error:
+        TaskInput.model_validate({
+            "title": "Finite task",
+            "description": "Reject NaN criteria",
+            "success_criteria": {
+                "field": "value",
+                "operator": "==",
+                "expected_value": float("nan"),
+            },
+        })
+
+    assert error.value.errors()[0]["type"] == "task_criteria_invalid"
