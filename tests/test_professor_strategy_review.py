@@ -268,7 +268,7 @@ def test_research_service_uses_only_approved_owner_memory_through_professor(db):
             self.memory = None
 
         def propose(self, request, *, approved_memory=()):
-            self.memory = tuple(approved_memory)
+            self.memory = approved_memory
             return candidate()
 
     workshop = Workshop()
@@ -279,6 +279,7 @@ def test_research_service_uses_only_approved_owner_memory_through_professor(db):
         objective="Research adaptive crypto regime strategy using walk-forward evaluation."
     ))
 
+    assert isinstance(workshop.memory, tuple)
     assert [item["proposal_id"] for item in workshop.memory] == ["approved-strategy-memory"]
     assert workshop.memory[0]["category"] == "trading"
 
