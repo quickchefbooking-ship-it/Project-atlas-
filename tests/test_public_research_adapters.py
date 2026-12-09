@@ -366,3 +366,30 @@ def test_json_destination_policy_rejects_unapproved_origins_and_paths(monkeypatc
     )
     with pytest.raises(PublicSourceError, match="approved destination policy"):
         _get_json(url)
+
+
+def test_legislation_xml_parser_uses_defusedxml_to_block_entity_declarations():
+    from defusedxml.common import DefusedXmlException
+    import atlas_engine.public_research_adapters as adapters
+
+    malicious = """<!DOCTYPE feed [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+    <feed xmlns="http://www.w3.org/2005/Atom">&xxe;</feed>"""
+    with pytest.raises(DefusedXmlException):
+        adapters.ET.fromstring(malicious)
+
+
+def test_legislation_search_handles_forbidden_xml_entities_as_untrusted_input(monkeypatch):
+    from defusedxml.common import DefusedXmlException
+    import atlas_engine.public_research_adapters as adapters
+
+    class ForbiddenEntity(DefusedXmlException):
+        pass
+
+    monkeypatch.setattr(adapters, "_get_xml_text", lambda url: "<feed/>")
+    monkeypatch.setattr(
+        adapters.ET,
+        "fromstring",
+        lambda value: (_ for _ in ()).throw(ForbiddenEntity("entity declarations are forbidden")),
+    )
+    with pytest.raises(PublicSourceError, match="unsafe or invalid XML"):
+        adapters.search_uk_legislation("employment law")

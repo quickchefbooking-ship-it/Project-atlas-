@@ -224,9 +224,12 @@ class ProfessorReasoningPipeline:
         request: CognitiveRequest,
         *,
         retrieve_evidence: bool = True,
+        evidence_limit: int = 3,
         approved_memory: tuple[dict, ...] = (),
         conversation_history: tuple[ConversationMessage, ...] = (),
     ) -> ProfessorReasoningResult:
+        if type(evidence_limit) is not int or not 1 <= evidence_limit <= 3:
+            raise ValueError("Evidence limit must be an integer from one to three.")
         if not isinstance(conversation_history, tuple) or len(conversation_history) > MAX_HISTORY_MESSAGES:
             raise ValueError("Conversation history must be a tuple of at most 22 prior messages.")
         if any(not isinstance(item, ConversationMessage) or item.role not in ("user", "assistant") for item in conversation_history):
@@ -258,7 +261,9 @@ class ProfessorReasoningPipeline:
                 raise ValueError("Approved memory match metadata contains an unsupported field.")
             safe_memory.append(safe_item)
         memory_ids = tuple(item["proposal_id"] for item in safe_memory)
-        preparation = prepare_for_reasoning(request, retrieve_evidence=retrieve_evidence)
+        preparation = prepare_for_reasoning(
+            request, retrieve_evidence=retrieve_evidence, evidence_limit=evidence_limit
+        )
         frame = preparation.frame
         if not frame.reasoning_ready:
             answer = "I need one clarification before I can reason this through: " + " ".join(frame.open_questions)

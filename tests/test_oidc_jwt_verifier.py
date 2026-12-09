@@ -78,7 +78,7 @@ def test_rejects_invalid_signature():
 
 
 def test_rejects_disallowed_algorithm_even_when_token_is_signed():
-    token = _token(algorithm="HS256", key="not-a-trusted-rsa-key")
+    token = _token(algorithm="HS256", key="not-a-trusted-rsa-key-with-at-least-32-bytes")
     verifier = PyJWTTokenVerifier(CONFIG, FakeJWKS(PRIVATE_KEY.public_key()))
     with pytest.raises(ValueError, match="verification failed"):
         verifier.verify(token)

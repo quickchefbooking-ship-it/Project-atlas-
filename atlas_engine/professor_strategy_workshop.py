@@ -19,11 +19,16 @@ MAX_CANDIDATE_JSON_CHARS = 8_000
 MAX_TEXT_CHARS = 600
 MAX_ITEMS = 8
 ASSET_CLASSES = frozenset({
-    "crypto", "equities", "forex", "commodities", "indices", "fixed_income",
+    "crypto", "equities", "forex", "commodities", "indices",
 })
-TIMEFRAMES = frozenset({"5m", "15m", "1h", "4h", "1d", "1w"})
+TIMEFRAMES = frozenset({"5m", "15m", "1h", "4h", "1d"})
+_STRATEGY_SPECIFICATION_FIELDS = frozenset({
+    "family", "fast_window", "slow_window", "momentum_window",
+    "trend_threshold_bps", "momentum_threshold_bps",
+    "high_volatility_threshold_bps", "direction", "signal_timing",
+})
 _REQUIRED_FIELDS = frozenset({
-    "name", "hypothesis", "market_scope", "timeframes",
+    "name", "hypothesis", "market_scope", "timeframes", "strategy_specification",
     "entry_hypotheses", "exit_hypotheses", "risk_controls",
     "evaluation_plan", "failure_modes", "data_requirements", "assumptions", "evidence_citations",
 })
@@ -36,6 +41,65 @@ _FORBIDDEN_MARKERS = re.compile(
 
 class StrategyResearchError(ValueError):
     """Professor could not produce a safe, valid strategy research candidate."""
+
+
+@dataclass(frozen=True)
+class AdaptiveStrategySpecification:
+    """Bounded parameters for the fixed, allowlisted adaptive regime engine."""
+
+    family: str = "adaptive_regime_v1"
+    fast_window: int = 3
+    slow_window: int = 8
+    momentum_window: int = 5
+    trend_threshold_bps: int = 50
+    momentum_threshold_bps: int = 20
+    high_volatility_threshold_bps: int = 400
+    direction: str = "long_only"
+    signal_timing: str = "next_completed_bar_open"
+
+    def __post_init__(self) -> None:
+        if self.family != "adaptive_regime_v1":
+            raise ValueError("family must be adaptive_regime_v1")
+        bounds = {
+            "fast_window": (2, 50),
+            "slow_window": (3, 200),
+            "momentum_window": (1, 100),
+            "trend_threshold_bps": (1, 500),
+            "momentum_threshold_bps": (1, 500),
+            "high_volatility_threshold_bps": (10, 2000),
+        }
+        for field_name, (minimum, maximum) in bounds.items():
+            value = getattr(self, field_name)
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise ValueError(f"{field_name} must be an integer from {minimum} to {maximum}")
+        if self.fast_window >= self.slow_window:
+            raise ValueError("fast_window must be smaller than slow_window")
+        if self.direction != "long_only":
+            raise ValueError("direction must be long_only")
+        if self.signal_timing != "next_completed_bar_open":
+            raise ValueError("signal_timing must be next_completed_bar_open")
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "family": self.family,
+            "fast_window": self.fast_window,
+            "slow_window": self.slow_window,
+            "momentum_window": self.momentum_window,
+            "trend_threshold_bps": self.trend_threshold_bps,
+            "momentum_threshold_bps": self.momentum_threshold_bps,
+            "high_volatility_threshold_bps": self.high_volatility_threshold_bps,
+            "direction": self.direction,
+            "signal_timing": self.signal_timing,
+        }
+
+
+def _parse_strategy_specification(value: Any) -> AdaptiveStrategySpecification:
+    if not isinstance(value, dict) or set(value) != _STRATEGY_SPECIFICATION_FIELDS:
+        raise StrategyResearchError("Professor's strategy specification did not match the allowlisted schema")
+    try:
+        return AdaptiveStrategySpecification(**value)
+    except (TypeError, ValueError):
+        raise StrategyResearchError("Professor's strategy specification contains unsupported or unsafe values") from None
 
 
 @dataclass(frozen=True)
@@ -85,6 +149,7 @@ class ProfessorStrategyCandidate:
     evidence_citations: tuple[str, ...]
     professor_provider: str
     professor_model: str
+    strategy_specification: AdaptiveStrategySpecification = AdaptiveStrategySpecification()
     reasoning_status: str = "ready"
     approval_status: str = "pending_review"
     execution_enabled: bool = False
@@ -97,6 +162,7 @@ class ProfessorStrategyCandidate:
             "hypothesis": self.hypothesis,
             "market_scope": list(self.market_scope),
             "timeframes": list(self.timeframes),
+            "strategy_specification": self.strategy_specification.to_record(),
             "entry_hypotheses": list(self.entry_hypotheses),
             "exit_hypotheses": list(self.exit_hypotheses),
             "risk_controls": list(self.risk_controls),
@@ -161,6 +227,7 @@ def parse_strategy_candidate(
         or len(intervals) != len(request.timeframes)
     ):
         raise StrategyResearchError("Professor's candidate changed the requested timeframes")
+    strategy_specification = _parse_strategy_specification(payload["strategy_specification"])
     if not isinstance(provider, str) or not provider.strip() or len(provider) > 64:
         raise StrategyResearchError("A valid Professor provider identity is required")
     if not isinstance(model, str) or not model.strip() or len(model) > 128:
@@ -169,11 +236,12 @@ def parse_strategy_candidate(
     if set(citations) != set(allowed_evidence_ids) or len(citations) != len(allowed_evidence_ids):
         raise StrategyResearchError("Professor candidate evidence citations do not match attached approved evidence")
     return ProfessorStrategyCandidate(
-        candidate_version="professor-strategy-proposal-v1",
+        candidate_version="professor-strategy-proposal-v2",
         name=_bounded_text(payload["name"], "name"),
         hypothesis=_bounded_text(payload["hypothesis"], "hypothesis"),
         market_scope=tuple(sorted(scope)),
         timeframes=tuple(sorted(intervals)),
+        strategy_specification=strategy_specification,
         entry_hypotheses=_text_list(payload["entry_hypotheses"], "entry_hypotheses"),
         exit_hypotheses=_text_list(payload["exit_hypotheses"], "exit_hypotheses"),
         risk_controls=_text_list(payload["risk_controls"], "risk_controls"),
@@ -210,6 +278,17 @@ class ProfessorStrategyWorkshop:
             "hypothesis": "testable market hypothesis",
             "market_scope": list(request.market_scope),
             "timeframes": list(request.timeframes),
+            "strategy_specification": {
+                "family": "adaptive_regime_v1",
+                "fast_window": 3,
+                "slow_window": 8,
+                "momentum_window": 5,
+                "trend_threshold_bps": 50,
+                "momentum_threshold_bps": 20,
+                "high_volatility_threshold_bps": 400,
+                "direction": "long_only",
+                "signal_timing": "next_completed_bar_open",
+            },
             "entry_hypotheses": ["research hypothesis, not executable instruction"],
             "exit_hypotheses": ["research hypothesis, not executable instruction"],
             "risk_controls": ["risk control to test"],
@@ -224,6 +303,7 @@ class ProfessorStrategyWorkshop:
             "matching this exact schema; no markdown, code, extra keys or commentary.\n"
             + json.dumps(schema, separators=(",", ":"))
             + "\nCopy every attached approved evidence document_id exactly into evidence_citations. Do not invent citations.\n"
+            + "The strategy_specification must use only the fixed adaptive_regime_v1 family, integer parameter ranges, long_only direction and next_completed_bar_open timing. It is declarative data, never code.\n"
             + "The strategy style is adaptive: it must describe how hypotheses are "
             "reassessed across changing regimes rather than assume one fixed market rule. "
             "Do not claim profitability. Distinguish hypotheses from established facts."
@@ -242,6 +322,7 @@ class ProfessorStrategyWorkshop:
                 constraints=constraints,
             ),
             approved_memory=approved_memory,
+            evidence_limit=1,
         )
         if result.status != "ready" or result.critique is None or not result.critique.accepted_for_delivery:
             findings = () if result.critique is None else result.critique.findings

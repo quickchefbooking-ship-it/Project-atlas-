@@ -138,7 +138,7 @@ def test_mismatched_authorized_party_is_rejected():
 
 
 def test_disallowed_signing_algorithm_is_rejected():
-    token = _token(_payload(), key="not-a-trusted-key", algorithm="HS256")
+    token = _token(_payload(), key="not-a-trusted-key-with-at-least-32-bytes", algorithm="HS256")
     with pytest.raises(ValueError):
         _verifier().verify(token)
 

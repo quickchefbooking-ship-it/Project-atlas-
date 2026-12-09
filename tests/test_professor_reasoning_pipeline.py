@@ -417,3 +417,13 @@ def test_pipeline_bounds_large_reference_context_and_preserves_structured_histor
             if index == 0 else request.task
         )
         assert call.messages[-1].content == expected_final_message
+
+
+def test_pipeline_rejects_evidence_limits_outside_the_bounded_range():
+    provider = TwoPassProvider()
+    with pytest.raises(ValueError, match="Evidence limit"):
+        ProfessorReasoningPipeline(provider).run(
+            CognitiveRequest(task="Explain the architecture"),
+            evidence_limit=4,
+        )
+    assert provider.calls == []

@@ -32,6 +32,7 @@ class ConversationService:
     def reason(
         self, request: CognitiveRequest, *, approved_memory: tuple[dict, ...] = (),
         conversation_history: tuple[ConversationMessage, ...] = (),
+        evidence_limit: int = 3,
     ) -> ProfessorReasoningResult:
         """Run the complete cognitive pipeline through the explicitly injected provider."""
         if self._provider is None:
@@ -40,7 +41,7 @@ class ConversationService:
             )
         return ProfessorReasoningPipeline(self._provider).run(
             request, approved_memory=approved_memory,
-            conversation_history=conversation_history,
+            conversation_history=conversation_history, evidence_limit=evidence_limit,
         )
 
     def respond(self, conversation: ConversationInput) -> ConversationOutput:
