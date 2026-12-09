@@ -887,3 +887,13 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Remaining Quick Chef results: Diabetes billing/API suite 87/89; full suite 1,521/1,534. Failures include two API expectations (expected 503, received 409), two Phase 4 registration tests, eight password-reset length-boundary tests, and stale £4.99 checkout-copy assertions (with some overlapping browser-group counts).
 - No serialized-response schema test has been run yet. Generated client has not been regenerated. The latest verification made no additional file changes.
 - The production `/chef-subscription` 404 remains because the published build is older than the workspace deep-link fix. No publish, live Stripe, production data access, billing activation or migration was performed.
+
+
+### 2026-12-09 — consolidated cross-arm branch verified
+
+- Draft PR #129 `atlas/onepro-cross-arm-integration-2026-12-09`, exact head `26507bd4b05a4d2b442f4a77ce0ffbc92d95af94`, consolidates PR #125 strategy review, PR #126 declarative strategy spec/paper adapter, PR #127 security baseline, and PR #128 planned Customer Operations.
+- Exact-head core CI run #48239438102: **1,235 passed, 5 warnings, 0 failures**.
+- Exact-head security audit run #48239430698: dependency vulnerability audit passed; Bandit high-confidence static-analysis gate passed. Nine medium-confidence B608 findings remain visible and documented as parameterized/allowlisted SQL constructions.
+- PR #129 is open, draft and mergeable. It remains unmerged and undeployed.
+- The independent paper engine PR #123 still does not contain Professor's reasoning/identity modules. The paper-only adapter contract is ready, but actual simulator wiring awaits a reviewed branch reconciliation; no broker or live order authority exists.
+- Quick Chef's second Replit repair request is still running at the latest check. The first source-only pass has verified the catalogue projection, historical nutrition preservation, paid-content endpoint tests and TypeScript; full suite remains 1,521/1,534 pending the requested repair. The production deep-link fix remains unpublished.
