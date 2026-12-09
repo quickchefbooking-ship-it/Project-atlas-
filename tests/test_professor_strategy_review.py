@@ -10,6 +10,10 @@ from atlas_engine.professor_strategy_workshop import (
     ProfessorStrategyCandidate,
     StrategyResearchRequest,
 )
+from atlas_engine.tenant_professor_memory import (
+    TenantProfessorMemoryRepository,
+    initialize_tenant_memory_schema,
+)
 from atlas_engine.professor_strategy_review import (
     ProfessorStrategyResearchService,
     StrategyCandidateNotFound,
@@ -181,8 +185,8 @@ def test_research_service_generates_candidate_through_professor_before_persistin
         def __init__(self):
             self.calls = []
 
-        def propose(self, request):
-            self.calls.append(request)
+        def propose(self, request, *, approved_memory=()):
+            self.calls.append((request, tuple(approved_memory)))
             return candidate()
 
     workshop = Workshop()
@@ -192,7 +196,7 @@ def test_research_service_generates_candidate_through_professor_before_persistin
 
     saved = service.propose(request)
 
-    assert workshop.calls == [request]
+    assert workshop.calls == [(request, ())]
     assert saved.candidate["name"] == "Adaptive regime research"
     assert saved.status == "pending_review"
 
@@ -228,3 +232,74 @@ def test_candidate_digest_is_rechecked_when_reading_storage(db):
     reviewer = repository(db, principal("bob"))
     with pytest.raises(ValueError, match="digest"):
         reviewer.get_for_review(saved.candidate_id)
+
+
+def test_research_service_uses_only_approved_owner_memory_through_professor(db):
+    scopes = {
+        "strategies:propose", "strategies:read", "strategies:review",
+        "memory:propose", "memory:approve", "memory:read",
+    }
+    who = principal("alice", scopes)
+    initialize_tenant_strategy_review_schema(db)
+    initialize_tenant_memory_schema(db)
+    strategy_repo = TenantStrategyReviewRepository(db, who)
+    memory_repo = TenantProfessorMemoryRepository(db, who)
+
+    memory_repo.propose(
+        "approved-strategy-memory",
+        category="trading",
+        title="Adaptive crypto regime research",
+        content="Use completed-bar regime confirmation, walk-forward evaluation and bounded risk controls.",
+    )
+    memory_repo.decide(
+        "approved-strategy-memory",
+        decision="approved",
+        rationale="Evidence reviewed and approved for Professor memory.",
+    )
+    memory_repo.propose(
+        "pending-strategy-memory",
+        category="trading",
+        title="Unreviewed adaptive strategy idea",
+        content="Unreviewed idea must not be included in Professor context.",
+    )
+
+    class Workshop:
+        def __init__(self):
+            self.memory = None
+
+        def propose(self, request, *, approved_memory=()):
+            self.memory = tuple(approved_memory)
+            return candidate()
+
+    workshop = Workshop()
+    service = ProfessorStrategyResearchService(
+        workshop, strategy_repo, memory_repository=memory_repo
+    )
+    service.propose(StrategyResearchRequest(
+        objective="Research adaptive crypto regime strategy using walk-forward evaluation."
+    ))
+
+    assert [item["proposal_id"] for item in workshop.memory] == ["approved-strategy-memory"]
+    assert workshop.memory[0]["category"] == "trading"
+
+
+def test_research_service_rejects_memory_repository_from_another_owner_or_tenant(db):
+    scopes = {
+        "strategies:propose", "strategies:read", "strategies:review",
+        "memory:propose", "memory:approve", "memory:read",
+    }
+    owner = principal("alice", scopes)
+    other_owner = principal("bob", scopes)
+    initialize_tenant_strategy_review_schema(db)
+    initialize_tenant_memory_schema(db)
+    strategy_repo = TenantStrategyReviewRepository(db, owner)
+    other_memory_repo = TenantProfessorMemoryRepository(db, other_owner)
+
+    class Workshop:
+        def propose(self, request, *, approved_memory=()):
+            return candidate()
+
+    with pytest.raises(ValueError, match="same verified tenant and owner"):
+        ProfessorStrategyResearchService(
+            Workshop(), strategy_repo, memory_repository=other_memory_repo
+        )
