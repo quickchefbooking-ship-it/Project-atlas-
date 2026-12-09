@@ -1,0 +1,103 @@
+# AtlasOnePro programme status — 9 December 2026
+
+## Operating model
+
+Professor is the central reasoning and governance head. Specialist arms must not become disconnected agents with their own unchecked authority. Each arm receives work through the capability registry, uses tenant-scoped data, records evidence and decisions, and operates within explicit permissions.
+
+The default state for every new arm is **planned / disabled**. A department is not considered operational merely because its registry entry, UI or connector exists.
+
+## Verified status by arm
+
+### Professor / central platform
+
+- The Professor reasoning pipeline, evidence-linked evaluation, tenant memory and lesson review foundations exist in the Atlas repository.
+- The department registry currently marks Professor active. Other specialist departments remain planned.
+- The Professor strategy workshop is draft PR #124; exact-head CI previously passed 1,195 tests.
+- No hosted provider or public login configuration is proven active by these repository checks.
+
+### Trading
+
+- PR #125 implements tenant/owner-scoped immutable Professor strategy candidates and independent append-only review decisions. Exact-head CI run #48234286099: 1,210 passed, 1 warning.
+- PR #126 adds the bounded `adaptive_regime_v1` declarative strategy specification and an adapter that converts only independently approved candidates into a paper-only, execution-disabled configuration. Exact-head CI run #48235170343: 1,228 passed, 1 warning.
+- PR #123 contains a separate adaptive paper-trading engine with risk and ledger foundations. It is not yet connected to Professor's approved candidate/review flow.
+- No live broker, order execution or real market feed is enabled. Commercial/automated-use market-data rights remain unresolved.
+
+**Next trading gate:** reconcile the draft branch stack, wire the approved Professor specification to the paper engine, and run deterministic synthetic-fixture simulations with fees, slippage, position limits and walk-forward evaluation. Do not claim a strategy has an edge without out-of-sample evidence.
+
+### Quick Chef / Hospitality
+
+- The canonical application source is in the existing Replit app, not the connected GitHub repository; the connected Quick Chef repository contains only a README.
+- A read-only Replit audit found the `/chef-subscription` page returns 404 on all three public hosts because the latest successful published build predates the workspace deep-link fix. The fix is present in workspace source; resolving the production 404 requires an owner-authorized publish.
+- Current code paths include server-side TEST/LIVE separation, signed mode-specific webhooks, an idempotent billing event ledger, paid membership projection, profile evidence review and server-side Chef Portal entitlement checks. Production webhook pairing/delivery and actual paid entitlement have not been independently verified.
+- Read-only audit evidence reported 285 offline subscription/webhook tests, 41 UI tests, TypeScript checks and a direct deep-link regression test passing. These are not proof of production payment processing.
+- Source-only Replit workspace changes now separate the current catalogue projection from the three historical editorialNutrition records, preserve their exact values/labels, add regression tests, and document the existing Diabetes paid-content endpoint in OpenAPI. The generated client remains unchanged because Orval fails before reading the spec: execa@9.6.1 expects a default export from installed cross-spawn@8.0.0.
+- Read-only verification: catalogue sync 4/4; historical nutrition/paid-content 1/1; paid-content API route tests 4/4; TypeScript check passed; OpenAPI YAML parsed and internal references resolved. Diabetes billing/API suite 87/89; full Quick Chef suite 1,521/1,534. Remaining failures: two 503-versus-409 API expectations, two Phase 4 registration tests, eight password-reset boundary tests, and stale £4.99 checkout-copy assertions (some are overlapping browser groups). No serialized-response schema test has yet been run.
+- The workspace deep-link fix is still unpublished; public `/chef-subscription` returns 404 because the published build is older than the source fix. No publish, live Stripe call, production data read/write, payment activation or migration has been performed.
+
+**Next Hospitality gate:** complete the source-only update, verify the full test report, then seek explicit approval before any publish that would clear the production 404.
+
+### Business operations
+
+The registry and Octopus plan provide the department architecture:
+
+- Finance
+- Hospitality
+- HR
+- Legal
+- Media
+- Trading
+- Velvet
+
+Only Professor is active. The first AI employee roadmap identifies Sales & Customer Operations as an early workflow. Draft PR #128 now registers `customer-operations` as a confidential, Professor-dependent department in `planned` state (1,197 tests passed); no CRM connector or outbound action is enabled.
+
+**Proposed operating sequence:**
+1. Customer Operations / CRM: lead intake, support triage, customer history and follow-up drafts.
+2. Finance: read-only invoices, expenses, budgets and cash-flow reporting before any write capability.
+3. Hospitality: Quick Chef subscriptions, chef onboarding, bookings and entitlement checks.
+4. HR and Legal: document workflows with restricted access and human approval.
+5. Media and Marketing: content planning and analytics; publishing/sending remains approval-gated.
+6. Trading: paper-only until independently validated.
+7. Velvet: separate 18+ age-gated product, isolated tenant/data boundary and dedicated compliance review.
+
+No finance, CRM or HR production connector should be activated until its source, permissions, retention and audit requirements are agreed.
+
+### Cybersecurity
+
+- Draft PR #127 upgrades vulnerable pinned dependencies, hardens untrusted XML parsing with defusedxml, keeps the development server loopback-only, and adds free dependency and static-analysis workflows.
+- Exact-head core CI run #48237259096: 1,200 passed, 7 warnings.
+- Exact-head security audit run #48237258656: dependency audit and high-confidence Bandit gate passed.
+- Nine medium-confidence B608 SQL-construction warnings remain visible and were manually reviewed as fixed/allowlisted SQL fragments with bound values. Review notes are in `docs/SECURITY_SCAN_REVIEW_2026-12-09.md`.
+- These controls do not establish SOC 2, ISO 27001, Cyber Essentials or UK GDPR compliance and do not replace independent penetration testing.
+
+**Next security gate:** review tenant-boundary and session lifecycle tests, establish secret scanning and source/build provenance, verify backup/restore and incident response, and build evidence for a formal control framework.
+
+### Other connected business tools
+
+Shopify, Stripe, Metricool, vidIQ and other business integrations belong behind the same capability and permission model. A connected account is not blanket authorization: start with read-only access, log provenance, and require explicit approval for payments, publishing, bulk messaging, account changes or other external writes.
+
+## Priorities for the next work window
+
+| Priority | Work | Completion evidence |
+|---|---|---|
+| 1 | Finish the Quick Chef source-only Replit update | Agent completion report, exact changed files, relevant tests and TypeScript checks |
+| 2 | Complete Professor strategy specification and paper adapter review | Exact-head CI, adapter tests, no live execution |
+| 3 | Reconcile Professor strategy branches with the paper engine | Draft integration branch, synthetic-data contract tests, no merge |
+| 4 | Keep security baseline green and review residual SQL warnings | Exact-head dependency audit, Bandit report, documented findings |
+| 5 | Define Customer Operations and Finance capability contracts | Tenant-scoped interfaces, read-only defaults, permission matrix and acceptance tests |
+| 6 | Decide whether to publish the existing Quick Chef deep-link fix | Explicit owner approval; verify non-production first where available |
+
+## Non-negotiable controls
+
+- £0/free tooling unless separately authorized.
+- GitHub-first; Replit only for the Quick Chef source emergency already identified.
+- No live trading, broker connection or real orders.
+- No live payment activation, Stripe secret inspection or production billing changes.
+- No production database migrations, data copies or destructive sync.
+- No publish/deploy without explicit owner approval.
+- No secrets in source, prompts, logs or reports.
+- Every business arm must have tenant isolation, least-privilege scopes, audit provenance and human approval for high-impact actions.
+- Draft PRs remain unmerged until their branch dependencies and exact-head CI are reviewed.
+
+## Definition of done
+
+A work item is complete only when its exact branch/head is identified, tests and security checks have passed, remaining warnings are explained, and its operational state is described accurately. A draft PR, a code path or a green unit test is not evidence that a production service is live.
