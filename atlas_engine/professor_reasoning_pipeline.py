@@ -309,7 +309,7 @@ class ProfessorReasoningPipeline:
             f"Goal: {blueprint.goal}\nTask: {frame.task}\n"
             f"Constraints: {json.dumps(blueprint.constraints)}\n"
             f"Reasoning steps: {json.dumps([{'step_id': s.step_id, 'objective': s.objective, 'depends_on': s.depends_on} for s in blueprint.steps])}\n"
-            f"Approved evidence citations: {json.dumps([{"document_id": doc_id} for doc_id in blueprint.evidence_document_ids])}\\n"
+            f"Approved evidence citations: {json.dumps([{"document_id": doc_id} for doc_id in blueprint.evidence_document_ids])}"
         )
         answer_prompt = _compose_reasoning_prompt(
             answer_prefix,
