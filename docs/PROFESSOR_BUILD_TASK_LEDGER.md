@@ -915,3 +915,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Raw caller-supplied memory is not accepted. If no memory repository is supplied, the workshop receives an empty approved-memory context.
 - Tests cover approved versus pending memory, cross-owner and cross-tenant rejection, and missing `memory:read` scope.
 - Exact-head CI run #48239941464 passed: **1,238 passed, 5 warnings, 0 failures**. Exact-head security audit #48239941246 passed both jobs.
+
+
+### 2026-12-09 — approved-memory prompt budget verified end-to-end
+
+- The first integrated memory test exposed that the default three-document evidence budget plus approved memory could exceed the 4,000-character provider message limit.
+- Added a bounded evidence-limit parameter to the existing Professor reasoning pipeline/service. Strategy research uses one evidence source per candidate task, preserving approved memory while leaving the default three-source limit unchanged for other Professor tasks.
+- Added a test proving approved memory reaches the main Professor reasoning prompt and a test for evidence-limit bounds.
+- Exact-head consolidated PR #129 core CI run #48240742474 passed: **1,240 passed, 5 warnings, 0 failures**. Exact-head security audit #48240742484 passed dependency and Bandit high-confidence checks.
+- PR #129 exact head: `2a70b678e666ac940c8af5ffc01c1b84c7888604`; open, draft, mergeable, not merged or deployed.
