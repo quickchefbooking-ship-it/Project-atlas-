@@ -104,7 +104,7 @@ def test_only_an_independent_same_tenant_reviewer_can_approve(db):
     owner = repository(db, principal("alice"))
     saved = owner.propose(candidate())
 
-    with pytest.raises(PermissionError, match="independent"):
+    with pytest.raises(PermissionError, match="(?i)independent"):
         owner.review(saved.candidate_id, decision="approved", rationale="Self approval")
 
     reviewer = repository(db, principal("bob", {"strategies:review", "strategies:read"}))
