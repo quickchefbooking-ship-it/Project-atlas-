@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - atlas/professor-owned-trading-research-2026-12-08
+      - atlas/security-scan-baseline-2026-12-09
   schedule:
     - cron: "0 9 * * 1"
 
