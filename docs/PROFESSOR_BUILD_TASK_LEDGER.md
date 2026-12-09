@@ -807,3 +807,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Changed the main pipeline prompt to provide the exact approved citation list as JSON objects containing document_id. The first implementation hit a Python 3.11 f-string syntax error; corrected by building the JSON citation list in a separate variable before composing the prompt.
 - Current PR #124 head: 2f13276f83dcb432ccab936f43581bf4c958a779. Exact-head push CI run #48192081876 is IN PROGRESS. P3.6 remains IN PROGRESS; no pass claimed.
 - Cost/scope unchanged: £0, GitHub only; no provider activation, market/broker access, secrets, live orders, merge, deployment or production migration.
+
+
+### 2026-12-09 — P3.6 citation prompt syntax correction (current exact-head run)
+
+- Run #48191945928 failed during collection because Python 3.11 rejected nested dictionary braces inside an f-string. No test assertions ran in that attempt.
+- Fixed the prompt construction by serializing the citation objects into a separate variable before formatting the final answer prompt. Source read-back confirms the prompt now emits machine-readable objects shaped with document_id, matching the evidence fixture and preserving the main Professor evidence-review contract.
+- Current PR #124 exact head: 2f13276f83dcb432ccab936f43581bf4c958a779. Exact-head push CI run #48192081876 is IN PROGRESS; test step is still running. No pass claimed and P3.6 remains IN PROGRESS.
+- Cost/scope: £0; GitHub only. No Replit, paid services, provider activation, broker/data connection, secrets, live orders, merge, deployment or production migration.
