@@ -924,3 +924,12 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Added a test proving approved memory reaches the main Professor reasoning prompt and a test for evidence-limit bounds.
 - Exact-head consolidated PR #129 core CI run #48240742474 passed: **1,240 passed, 5 warnings, 0 failures**. Exact-head security audit #48240742484 passed dependency and Bandit high-confidence checks.
 - PR #129 exact head: `2a70b678e666ac940c8af5ffc01c1b84c7888604`; open, draft, mergeable, not merged or deployed.
+
+
+### 2026-12-09 — Quick Chef API generation and focused verification passed
+
+- Orval generation succeeded after the scoped `execa@9.6.1 → cross-spawn@7.1.1` override; the deterministic second-generation check passed and the duplicate generated request-body type is gone.
+- Rendered password-reset interaction passed **2/2**; Diabetes billing/API suite passed **91/91**; full TypeScript check passed.
+- Catalogue sync verified 100 current records; all three historical nutrition blocks remain unchanged and excluded from current content/planner evidence.
+- Full Quick Chef suite is still open: the previous full run stopped with a process-launch ESRCH error, and three reset-flow test fixtures use a password shorter than the 15-character minimum. A test-only fixture correction is underway; the app's password policy is not to be weakened.
+- No production data or Stripe objects accessed or changed; no publish/deploy.
