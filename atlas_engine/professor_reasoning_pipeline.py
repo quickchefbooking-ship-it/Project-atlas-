@@ -298,6 +298,7 @@ class ProfessorReasoningPipeline:
         steps = _parse_blueprint(plan_output.text)
         blueprint = build_reasoning_blueprint(preparation, steps)
 
+        evidence_citations = json.dumps([{"document_id": doc_id} for doc_id in blueprint.evidence_document_ids])
         answer_prefix = (
             "You are THE PROFESSOR. Answer the user's task clearly and directly. "
             "Use the following decomposition as a guide, not as proof. Address every "
@@ -309,6 +310,7 @@ class ProfessorReasoningPipeline:
             f"Goal: {blueprint.goal}\nTask: {frame.task}\n"
             f"Constraints: {json.dumps(blueprint.constraints)}\n"
             f"Reasoning steps: {json.dumps([{'step_id': s.step_id, 'objective': s.objective, 'depends_on': s.depends_on} for s in blueprint.steps])}\n"
+            f"Approved evidence citations: {evidence_citations}\\n"
         )
         answer_prompt = _compose_reasoning_prompt(
             answer_prefix,
