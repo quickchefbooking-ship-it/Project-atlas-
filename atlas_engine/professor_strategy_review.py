@@ -391,6 +391,6 @@ class ProfessorStrategyResearchService:
             ))
             # retrieve() returns only approved, unexpired, non-superseded memory
             # owned by the same verified tenant/principal and requires memory:read.
-            approved_memory = self.memory_repository.retrieve(query, limit=5)
+            approved_memory = tuple(self.memory_repository.retrieve(query, limit=5))
         candidate = self.workshop.propose(request, approved_memory=approved_memory)
         return self.repository.propose(candidate)
