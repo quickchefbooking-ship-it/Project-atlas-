@@ -153,18 +153,18 @@ def test_login_readiness_rejects_mismatched_callback_transaction_store(monkeypat
     }
 
 
-def test_login_readiness_finds_routes_inside_fastapi_included_routers(monkeypatch):
+def test_login_readiness_checks_the_oidc_router_owned_route_registry(monkeypatch):
     _configure_complete_login(monkeypatch)
-    nested_router = SimpleNamespace(routes=[
+    router = SimpleNamespace(routes=[
         SimpleNamespace(path="/identity/login", methods={"GET"}),
         SimpleNamespace(path="/identity/callback", methods={"GET"}),
         SimpleNamespace(path="/identity/logout", methods={"POST"}),
     ])
+    monkeypatch.setattr(application, "oidc_browser_router", router)
     monkeypatch.setattr(
         application,
         "app",
         SimpleNamespace(
-            routes=[SimpleNamespace(router=nested_router)],
             state=SimpleNamespace(
                 oidc_login_initiator=None,
                 oidc_browser_login_service=None,
