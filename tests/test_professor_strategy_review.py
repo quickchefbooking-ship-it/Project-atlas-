@@ -294,6 +294,8 @@ def test_research_service_rejects_memory_repository_from_another_owner_or_tenant
     initialize_tenant_memory_schema(db)
     strategy_repo = TenantStrategyReviewRepository(db, owner)
     other_memory_repo = TenantProfessorMemoryRepository(db, other_owner)
+    other_tenant = principal("alice", scopes, tenant="tenant-b")
+    other_tenant_memory_repo = TenantProfessorMemoryRepository(db, other_tenant)
 
     class Workshop:
         def propose(self, request, *, approved_memory=()):
@@ -303,3 +305,31 @@ def test_research_service_rejects_memory_repository_from_another_owner_or_tenant
         ProfessorStrategyResearchService(
             Workshop(), strategy_repo, memory_repository=other_memory_repo
         )
+    with pytest.raises(ValueError, match="same verified tenant and owner"):
+        ProfessorStrategyResearchService(
+            Workshop(), strategy_repo, memory_repository=other_tenant_memory_repo
+        )
+
+
+def test_research_service_requires_memory_read_scope_when_memory_repository_is_supplied(db):
+    scopes = {
+        "strategies:propose", "strategies:read", "strategies:review",
+        "memory:propose", "memory:approve",
+    }
+    who = principal("alice", scopes)
+    initialize_tenant_strategy_review_schema(db)
+    initialize_tenant_memory_schema(db)
+    strategy_repo = TenantStrategyReviewRepository(db, who)
+    memory_repo = TenantProfessorMemoryRepository(db, who)
+
+    class Workshop:
+        def propose(self, request, *, approved_memory=()):
+            return candidate()
+
+    service = ProfessorStrategyResearchService(
+        Workshop(), strategy_repo, memory_repository=memory_repo
+    )
+    with pytest.raises(PermissionError):
+        service.propose(StrategyResearchRequest(
+            objective="Research adaptive crypto regime strategy."
+        ))
