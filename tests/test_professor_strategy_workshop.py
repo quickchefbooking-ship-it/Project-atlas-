@@ -254,3 +254,25 @@ def test_strategy_specification_rejects_extra_executable_fields():
         parse_strategy_candidate(
             json.dumps(payload), request, provider="fixture", model="fixture-v1"
         )
+
+
+def test_strategy_workshop_passes_approved_memory_into_main_professor_reasoning_context():
+    provider = ProfessorFixtureProvider()
+    workshop = ProfessorStrategyWorkshop(ConversationService(provider))
+    approved_memory = ({
+        "proposal_id": "memory-adaptive-001",
+        "category": "trading",
+        "title": "Approved adaptive strategy lesson",
+        "content": "Use completed bars and walk-forward evaluation; reject look-ahead bias.",
+        "matched_terms": ["adaptive", "walk-forward"],
+        "matched_fields": ["title", "content"],
+    },)
+
+    workshop.propose(
+        StrategyResearchRequest(objective=OBJECTIVE),
+        approved_memory=approved_memory,
+    )
+
+    assert len(provider.calls) == 2
+    assert "Approved adaptive strategy lesson" in provider.calls[0].messages[0].content
+    assert "reject look-ahead bias" in provider.calls[0].messages[0].content
