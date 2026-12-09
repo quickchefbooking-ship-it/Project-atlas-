@@ -150,11 +150,18 @@ class TenantStrategyReviewRepository:
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> StrategyCandidateRecord:
+        candidate = json.loads(row["candidate_json"])
+        canonical = json.dumps(
+            candidate, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")
+        )
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if digest != row["content_sha256"]:
+            raise ValueError("Stored strategy candidate digest does not match immutable provenance.")
         return StrategyCandidateRecord(
             candidate_id=row["candidate_id"],
             tenant_id=row["tenant_id"],
             owner_key=row["owner_key"],
-            candidate=json.loads(row["candidate_json"]),
+            candidate=candidate,
             content_sha256=row["content_sha256"],
             status=row["decision"] or "pending_review",
             created_at=row["created_at"],
