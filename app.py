@@ -436,9 +436,11 @@ def identity_login_readiness():
         ("GET", "/identity/callback"),
         ("POST", "/identity/logout"),
     )
+    # The OIDC router owns these three direct routes. Inspecting its source
+    # router avoids relying on FastAPI's version-specific included-router tree.
     registered_routes = {
         (method, getattr(route, "path", None))
-        for route in app.routes
+        for route in oidc_browser_router.routes
         for method in (getattr(route, "methods", None) or ())
     }
     missing_routes = [
@@ -1079,7 +1081,7 @@ def run_server() -> None:
     """Start the development server without exposing an unauthenticated local instance."""
     import uvicorn
 
-    host = "0.0.0.0" if API_REQUIRE_AUTH else "127.0.0.1"
+    host = "127.0.0.1"
     uvicorn.run("app:app", host=host, port=8000, reload=False)
 
 
