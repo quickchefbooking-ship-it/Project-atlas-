@@ -234,6 +234,19 @@ def build_default_department_registry(
     )
     definitions = [
         DepartmentDefinition(
+            module_id="customer-operations",
+            display_name="Customer Operations",
+            owner="Customer Operations Department",
+            lifecycle_state="planned",
+            data_classification="confidential",
+            description=(
+                "Lead intake, CRM, customer support triage and sales follow-up drafts; "
+                "outbound actions require explicit approval."
+            ),
+            required_scopes=("customer-operations:access",),
+            dependencies=("professor",),
+        ),
+        DepartmentDefinition(
             module_id="professor",
             display_name="Professor Core",
             owner="AtlasOnePro Core",
