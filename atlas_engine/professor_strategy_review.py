@@ -19,6 +19,7 @@ from .professor_strategy_workshop import (
     ProfessorStrategyCandidate,
     StrategyResearchRequest,
 )
+from .tenant_professor_memory import TenantProfessorMemoryRepository
 
 MAX_CANDIDATE_BYTES = 16_384
 MAX_RATIONALE_CHARS = 1_000
@@ -351,16 +352,45 @@ class TenantStrategyReviewRepository:
 class ProfessorStrategyResearchService:
     """Generate through Professor first, then persist the resulting pending candidate."""
 
-    def __init__(self, workshop: Any, repository: TenantStrategyReviewRepository):
+    def __init__(
+        self,
+        workshop: Any,
+        repository: TenantStrategyReviewRepository,
+        *,
+        memory_repository: TenantProfessorMemoryRepository | None = None,
+    ):
         if not callable(getattr(workshop, "propose", None)):
             raise TypeError("A Professor strategy workshop is required.")
         if not isinstance(repository, TenantStrategyReviewRepository):
             raise TypeError("A tenant strategy review repository is required.")
+        if memory_repository is not None:
+            if not isinstance(memory_repository, TenantProfessorMemoryRepository):
+                raise TypeError("A tenant Professor memory repository is required.")
+            strategy_principal = repository.principal
+            memory_principal = memory_repository.principal
+            if (
+                strategy_principal.issuer != memory_principal.issuer
+                or strategy_principal.subject != memory_principal.subject
+                or strategy_principal.tenant_id != memory_principal.tenant_id
+            ):
+                raise ValueError("Strategy and memory repositories must use the same verified tenant and owner.")
         self.workshop = workshop
         self.repository = repository
+        self.memory_repository = memory_repository
 
     def propose(self, request: StrategyResearchRequest) -> StrategyCandidateRecord:
         if not isinstance(request, StrategyResearchRequest):
             raise TypeError("A validated StrategyResearchRequest is required.")
-        candidate = self.workshop.propose(request)
+        approved_memory = ()
+        if self.memory_repository is not None:
+            query = " ".join((
+                request.objective,
+                *request.market_scope,
+                *request.timeframes,
+                "adaptive strategy research",
+            ))
+            # retrieve() returns only approved, unexpired, non-superseded memory
+            # owned by the same verified tenant/principal and requires memory:read.
+            approved_memory = self.memory_repository.retrieve(query, limit=5)
+        candidate = self.workshop.propose(request, approved_memory=approved_memory)
         return self.repository.propose(candidate)
