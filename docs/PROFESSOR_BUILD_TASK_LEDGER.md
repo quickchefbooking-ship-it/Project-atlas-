@@ -845,3 +845,15 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
   - **Business operations:** the AtlasOnePro department registry and core/department architecture exist. Professor is the only department marked active; Finance, Hospitality, HR, Legal, Media, Trading and Velvet remain planned and unavailable by default. The first customer-operations AI employee and internal Finance workflows remain roadmap work, not active modules.
   - **Cybersecurity:** Atlas-owned identity, OIDC/session, tenant and login-abuse foundations exist in isolated branches. Public registration/login and production identity are not enabled; the shared API key remains a development control, not commercial multi-user authentication. SOC 2/ISO 27001/Cyber Essentials/UK GDPR readiness is not certification or proof of compliance.
 - Programme guardrails unchanged: £0/free tooling, GitHub-first, no Replit except emergency, no paid provider activation, no production data copy, no secrets, no merge/deployment/production migration, no payment activation and no live trading.
+
+
+### 2026-12-09 — P3.8 IN PROGRESS: declarative specification and paper adapter contract
+
+- Draft PR #126: `atlas/professor-adaptive-strategy-spec-2026-12-09`, exact head `185fde598c0cb70dd493799c0874ca11d64000fe`.
+- Exact-head CI run #48235170343 passed: **1,228 passed, 1 warning, 0 failures**.
+- Professor's candidate schema now carries a bounded `adaptive_regime_v1` parameter specification (indicator windows, basis-point thresholds, long-only direction and next-completed-bar-open timing). Unknown fields, arbitrary families, out-of-range values and unsafe timing/direction are rejected.
+- Unsupported fixed-income and weekly intervals are excluded from this paper-simulation contract until the data model supports them.
+- `ProfessorPaperStrategyAdapter` loads only independently approved, owner-scoped candidates, verifies candidate digest/reviewer provenance, maps asset-class names to the paper engine's taxonomy, and converts basis-point thresholds to Decimal parameters.
+- The adapter returns a paper-only, execution-disabled configuration. It does **not** start the paper simulator or create orders.
+- P3.8 status: **IN PROGRESS**. Runtime wiring remains blocked by the separate paper-engine PR #123 branch and the need to reconcile the draft branch stack without merging or promoting unreviewed work. Real market-data provider licensing remains unresolved. No performance or profitability claim is made.
+- Next actions: reconcile the PR #123 paper engine with Professor-owned candidate/review branches; add adapter-to-engine contract tests using synthetic fixtures only; then define walk-forward evaluation, costs, risk limits and learning feedback. Do not enable a real data feed until commercial/automated-use rights are verified.
