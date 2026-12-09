@@ -151,3 +151,29 @@ def test_login_readiness_rejects_mismatched_callback_transaction_store(monkeypat
         "authorization_redirect_service",
         "callback_session_service",
     }
+
+
+def test_login_readiness_finds_routes_inside_fastapi_included_routers(monkeypatch):
+    _configure_complete_login(monkeypatch)
+    nested_router = SimpleNamespace(routes=[
+        SimpleNamespace(path="/identity/login", methods={"GET"}),
+        SimpleNamespace(path="/identity/callback", methods={"GET"}),
+        SimpleNamespace(path="/identity/logout", methods={"POST"}),
+    ])
+    monkeypatch.setattr(
+        application,
+        "app",
+        SimpleNamespace(
+            routes=[SimpleNamespace(router=nested_router)],
+            state=SimpleNamespace(
+                oidc_login_initiator=None,
+                oidc_browser_login_service=None,
+            ),
+        ),
+    )
+
+    result = application.identity_login_readiness()
+
+    assert result["hosted_login"]["routes_registered"] is True
+    assert result["hosted_login"]["missing_routes"] == []
+    assert result["status"] == "routes_registered_unconfigured"
