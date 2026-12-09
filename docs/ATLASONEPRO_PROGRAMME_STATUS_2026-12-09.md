@@ -8,7 +8,7 @@ The default state for every new arm is **planned / disabled**. A department is n
 
 ## Verified status by arm
 
-- A consolidated cross-arm review branch is open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/129. Exact head `26507bd4b05a4d2b442f4a77ce0ffbc92d95af94`: core CI #48239438102 passed **1,235 tests, 5 warnings, 0 failures**; security audit #48239430698 passed both dependency and static-analysis jobs. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. No merge or deployment has occurred.
+- A consolidated cross-arm review branch is open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/129. Exact head `77dae81fc084f614ce5dcfb8fac68a2dbfed5ea4`: core CI #48239941464 passed **1,238 tests, 5 warnings, 0 failures**; security audit #48239941246 passed both dependency and static-analysis jobs. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. No merge or deployment has occurred.
 ### Professor / central platform
 
 - The Professor reasoning pipeline, evidence-linked evaluation, tenant memory and lesson review foundations exist in the Atlas repository.
@@ -19,6 +19,7 @@ The default state for every new arm is **planned / disabled**. A department is n
 ### Trading
 
 - PR #125 implements tenant/owner-scoped immutable Professor strategy candidates and independent append-only review decisions. Exact-head CI run #48234286099: 1,210 passed, 1 warning.
+- In consolidated PR #129, strategy research now retrieves only approved, unexpired memory for the same verified owner/tenant and passes it into the existing Professor reasoning workshop; raw caller-supplied memory is rejected and `memory:read` is required.
 - PR #126 adds the bounded `adaptive_regime_v1` declarative strategy specification and an adapter that converts only independently approved candidates into a paper-only, execution-disabled configuration. Exact-head CI run #48235170343: 1,228 passed, 1 warning.
 - PR #123 contains a separate adaptive paper-trading engine with risk and ledger foundations. It is not yet connected to Professor's approved candidate/review flow.
 - No live broker, order execution or real market feed is enabled. Commercial/automated-use market-data rights remain unresolved.
@@ -66,7 +67,7 @@ No finance, CRM or HR production connector should be activated until its source,
 
 - Draft PR #127 upgrades vulnerable pinned dependencies, hardens untrusted XML parsing with defusedxml, keeps the development server loopback-only, and adds free dependency and static-analysis workflows.
 - Exact-head core CI run #48237259096: 1,200 passed, 7 warnings.
-- Exact-head security audit run #48237258656: dependency audit and high-confidence Bandit gate passed.
+- Exact-head security audit run #48239941246 on consolidated PR #129: dependency audit and high-confidence Bandit gate passed.
 - Nine medium-confidence B608 SQL-construction warnings remain visible and were manually reviewed as fixed/allowlisted SQL fragments with bound values. Review notes are in `docs/SECURITY_SCAN_REVIEW_2026-12-09.md`.
 - These controls do not establish SOC 2, ISO 27001, Cyber Essentials or UK GDPR compliance and do not replace independent penetration testing.
 
