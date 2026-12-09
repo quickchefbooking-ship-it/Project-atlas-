@@ -322,6 +322,7 @@ class ProfessorStrategyWorkshop:
                 constraints=constraints,
             ),
             approved_memory=approved_memory,
+            evidence_limit=1,
         )
         if result.status != "ready" or result.critique is None or not result.critique.accepted_for_delivery:
             findings = () if result.critique is None else result.critique.findings
