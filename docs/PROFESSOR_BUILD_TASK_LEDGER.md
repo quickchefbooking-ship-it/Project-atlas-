@@ -815,3 +815,18 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Fixed the prompt construction by serializing the citation objects into a separate variable before formatting the final answer prompt. Source read-back confirms the prompt now emits machine-readable objects shaped with document_id, matching the evidence fixture and preserving the main Professor evidence-review contract.
 - Current PR #124 exact head: 2f13276f83dcb432ccab936f43581bf4c958a779. Exact-head push CI run #48192081876 is IN PROGRESS; test step is still running. No pass claimed and P3.6 remains IN PROGRESS.
 - Cost/scope: £0; GitHub only. No Replit, paid services, provider activation, broker/data connection, secrets, live orders, merge, deployment or production migration.
+
+
+### 2026-12-09 — P3.6 COMPLETE; P3.7 started
+
+- Exact PR #124 head `2f13276f83dcb432ccab936f43581bf4c958a779` passed GitHub Actions run #48192081876: **1,195 tests passed, 1 warning, 0 failures**. Python setup, dependency installation and full test suite all completed successfully.
+- The Professor-owned strategy workshop now calls the existing THE PROFESSOR cognitive reasoning service, returns a strictly validated adaptive strategy research candidate, preserves exact approved evidence citations, rejects unsafe/executable/live-order content, and leaves candidates pending review with execution disabled. The main reasoning prompt now supplies approved citation objects in the format required by the existing evidence-review gate.
+- P3.6 status: **DONE**. PR #124 remains draft/open/unmerged; no production deployment.
+
+### P3.7 — Persistent Professor-owned strategy candidate records and independent review
+
+- Status: **IN PROGRESS**.
+- Intended result: design and implement a tenant-scoped, append-only strategy candidate record and separate reviewer decision trail. Only Professor-generated candidates may enter this workflow; candidate creation must not approve, activate or execute them. Reviewer identity, decision, timestamp, rationale and candidate version must be recorded; tenant boundaries and immutable provenance must be tested. No production schema migration or automatic initialization.
+- First action: inspect existing tenant identity, persistence, audit and approval patterns and reuse the established abstractions where safe. If the current storage contract cannot safely support append-only review history, stop and document the blocker rather than inventing a parallel persistence architecture.
+- Gate: targeted tests plus exact-head full CI before marking complete. P3.8 paper-simulation adapter remains blocked until P3.7 is complete.
+- **Cost/scope:** £0; GitHub-only implementation and free CI. No Replit, paid services, provider activation, broker/data account connection, secrets, live orders, merge, deployment or production migration.
