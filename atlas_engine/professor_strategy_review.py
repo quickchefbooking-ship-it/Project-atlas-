@@ -64,7 +64,7 @@ class StrategyDecisionRecord:
 
 def _owner_key(principal: RequestPrincipal) -> str:
     return hashlib.sha256(
-        (principal.issuer + "\\0" + principal.subject).encode("utf-8")
+        (principal.issuer + "\0" + principal.subject).encode("utf-8")
     ).hexdigest()
 
 
@@ -296,7 +296,7 @@ class TenantStrategyReviewRepository:
                     row["proposer_issuer"] == self.principal.issuer
                     and row["proposer_subject"] == self.principal.subject
                 ):
-                    raise PermissionError("A different reviewer must decide this strategy candidate.")
+                    raise PermissionError("Independent review is required; a different reviewer must decide this strategy candidate.")
                 self.db.execute(
                     """INSERT INTO tenant_professor_strategy_decisions
                        (candidate_id,tenant_id,owner_key,reviewer_key,reviewer_issuer,
