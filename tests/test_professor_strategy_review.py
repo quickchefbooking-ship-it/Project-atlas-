@@ -205,3 +205,26 @@ def test_review_requires_reasoned_decision_and_valid_decision_value(db):
         reviewer.review(saved.candidate_id, decision="maybe", rationale="Not final.")
     with pytest.raises(ValueError, match="rationale"):
         reviewer.review(saved.candidate_id, decision="approved", rationale=" ")
+
+
+def test_review_queue_is_tenant_scoped_and_owner_list_is_private(db):
+    owner = repository(db, principal("alice"))
+    saved = owner.propose(candidate())
+    same_tenant_reviewer = repository(db, principal("bob", {"strategies:review", "strategies:read"}))
+
+    assert [item.candidate_id for item in same_tenant_reviewer.list_pending_for_review()] == [saved.candidate_id]
+    assert same_tenant_reviewer.list_owned() == ()
+
+
+def test_candidate_digest_is_rechecked_when_reading_storage(db):
+    owner = repository(db, principal("alice"))
+    saved = owner.propose(candidate())
+    db.execute("DROP TRIGGER professor_strategy_candidates_no_update")
+    db.execute(
+        "UPDATE tenant_professor_strategy_candidates SET candidate_json='{}' WHERE candidate_id=?",
+        (saved.candidate_id,),
+    )
+
+    reviewer = repository(db, principal("bob"))
+    with pytest.raises(ValueError, match="digest"):
+        reviewer.get_for_review(saved.candidate_id)
