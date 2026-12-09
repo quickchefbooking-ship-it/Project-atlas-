@@ -870,3 +870,11 @@ This track is separate from THE PROFESSOR core and from business Finance/subscri
 - Read-only audit reported 285 offline subscription/webhook tests passed, 41 UI tests passed, TypeScript checks passed, and one deep-link regression test passed. Production account rows and Stripe APIs were not inspected.
 - A source-only Replit update was started under strict constraints: preserve the three historical editorialNutrition records and labels, add regression tests, accurately document the existing Diabetes endpoint in OpenAPI and regenerate its client only if safe, and add build provenance only if reliable metadata exists. No Stripe, production data, secrets, deployment or publishing changes are permitted. Await Replit completion report before marking this work done.
 - Programme status: Quick Chef's production deep-link fix is pending an explicit publish decision; AtlasOnePro's GitHub security and Professor strategy branches remain draft/unmerged. Finance/Hospitality/HR/Legal/Media/Trading/Velvet are still planned department modules, not active production services.
+
+
+### 2026-12-09 — Customer Operations department registered as planned
+
+- Draft PR #128 `atlas/customer-operations-department-2026-12-09`, exact head `a300a75a850734787d2b00f75f21dd061f9be241`.
+- Exact-head CI run #48237687083 passed: **1,197 passed, 1 warning, 0 failures**.
+- Added `customer-operations` to the department registry for CRM, lead intake, support triage and sales follow-up drafts. Customer data is classified confidential; access requires its own tenant scope and depends on Professor.
+- Lifecycle remains `planned`; no connector, handler, customer data access, outbound messaging or external write action is enabled. This records the first AI employee roadmap without falsely marking the business arm operational.
