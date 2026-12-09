@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import json
 import re
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 from datetime import datetime, timezone
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -213,8 +214,8 @@ def search_uk_legislation(query: str, legislation_type: str = "ukpga", limit: in
     feed_text = _get_xml_text(feed_url)
     try:
         root = ET.fromstring(feed_text)
-    except ET.ParseError as exc:
-        raise PublicSourceError("Official legislation search returned invalid Atom XML.") from exc
+    except (ET.ParseError, DefusedXmlException) as exc:
+        raise PublicSourceError("Official legislation search returned unsafe or invalid XML.") from exc
 
     entries = root.findall("atom:entry", ATOM_NS)
     retrieved = _retrieved_at()
@@ -234,7 +235,7 @@ def search_uk_legislation(query: str, legislation_type: str = "ukpga", limit: in
         xml_text = _get_xml_text(xml_url)
         try:
             legal_root = ET.fromstring(xml_text)
-        except ET.ParseError:
+        except (ET.ParseError, DefusedXmlException):
             continue
         body_text = " ".join(" ".join(legal_root.itertext()).split())
         if not body_text:
