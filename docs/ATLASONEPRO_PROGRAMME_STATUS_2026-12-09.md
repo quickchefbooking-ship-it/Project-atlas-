@@ -8,19 +8,22 @@ The default state for every new arm is **planned / disabled**. A department is n
 
 ## Verified status by arm
 
+- A consolidated cross-arm review branch is open as draft PR #129: https://github.com/quickchefbooking-ship-it/Project-atlas-/pull/129. Exact head `2a70b678e666ac940c8af5ffc01c1b84c7888604`: core CI #48240742474 passed **1,240 tests, 5 warnings, 0 failures**; security audit #48240742484 passed both dependency and static-analysis jobs. It contains the Professor review store, declarative strategy specification and paper-only adapter, security baseline, and planned Customer Operations department. No merge or deployment has occurred.
 ### Professor / central platform
 
 - The Professor reasoning pipeline, evidence-linked evaluation, tenant memory and lesson review foundations exist in the Atlas repository.
-- The department registry currently marks Professor active. Other specialist departments remain planned.
+- The department registry currently marks Professor active. Other specialist departments remain planned. Draft PR #128 registers Customer Operations as a confidential, Professor-dependent department in `planned` state (1,197 tests passed); no CRM connector or outbound action is enabled.
 - The Professor strategy workshop is draft PR #124; exact-head CI previously passed 1,195 tests.
 - No hosted provider or public login configuration is proven active by these repository checks.
 
 ### Trading
 
 - PR #125 implements tenant/owner-scoped immutable Professor strategy candidates and independent append-only review decisions. Exact-head CI run #48234286099: 1,210 passed, 1 warning.
+- In consolidated PR #129, strategy research now retrieves only approved, unexpired memory for the same verified owner/tenant and passes it into the existing Professor reasoning workshop; raw caller-supplied memory is rejected and `memory:read` is required. The workshop limits evidence retrieval to one source for this task so memory and evidence fit the provider prompt budget; an end-to-end test confirms the memory reaches the Professor prompt.
 - PR #126 adds the bounded `adaptive_regime_v1` declarative strategy specification and an adapter that converts only independently approved candidates into a paper-only, execution-disabled configuration. Exact-head CI run #48235170343: 1,228 passed, 1 warning.
 - PR #123 contains a separate adaptive paper-trading engine with risk and ledger foundations. It is not yet connected to Professor's approved candidate/review flow.
 - No live broker, order execution or real market feed is enabled. Commercial/automated-use market-data rights remain unresolved.
+- The adapter-to-engine mapping, risk-policy boundary, market-data licensing gate and deterministic simulation test matrix are documented in `docs/PROFESSOR_PAPER_ENGINE_INTEGRATION.md` on PR #129.
 
 **Next trading gate:** reconcile the draft branch stack, wire the approved Professor specification to the paper engine, and run deterministic synthetic-fixture simulations with fees, slippage, position limits and walk-forward evaluation. Do not claim a strategy has an edge without out-of-sample evidence.
 
@@ -30,8 +33,8 @@ The default state for every new arm is **planned / disabled**. A department is n
 - A read-only Replit audit found the `/chef-subscription` page returns 404 on all three public hosts because the latest successful published build predates the workspace deep-link fix. The fix is present in workspace source; resolving the production 404 requires an owner-authorized publish.
 - Current code paths include server-side TEST/LIVE separation, signed mode-specific webhooks, an idempotent billing event ledger, paid membership projection, profile evidence review and server-side Chef Portal entitlement checks. Production webhook pairing/delivery and actual paid entitlement have not been independently verified.
 - Read-only audit evidence reported 285 offline subscription/webhook tests, 41 UI tests, TypeScript checks and a direct deep-link regression test passing. These are not proof of production payment processing.
-- Source-only Replit workspace changes now separate the current catalogue projection from the three historical editorialNutrition records, preserve their exact values/labels, add regression tests, and document the existing Diabetes paid-content endpoint in OpenAPI. The generated client remains unchanged because Orval fails before reading the spec: execa@9.6.1 expects a default export from installed cross-spawn@8.0.0.
-- Read-only verification: catalogue sync 4/4; historical nutrition/paid-content 1/1; paid-content API route tests 4/4; TypeScript check passed; OpenAPI YAML parsed and internal references resolved. Diabetes billing/API suite 87/89; full Quick Chef suite 1,521/1,534. Remaining failures: two 503-versus-409 API expectations, two Phase 4 registration tests, eight password-reset boundary tests, and stale £4.99 checkout-copy assertions (some are overlapping browser groups). No serialized-response schema test has yet been run.
+- Source-only Replit workspace changes separate the current catalogue projection from the three historical editorialNutrition records, preserve their exact values/labels, add regression tests, and document the existing Diabetes paid-content endpoint in OpenAPI. Orval generation now passes after a narrowly scoped execa@9.6.1 → cross-spawn@7.1.1 override; the repeat-generation consistency check passes. The generated diff is limited to naming the existing empty owner-recovery request schema; the Diabetes endpoint/client types were already present and needed no generated changes.
+- Latest focused verification: Diabetes billing/API suite **91/91**; rendered password-reset interaction **2/2**; full TypeScript check passed; catalogue sync confirms 100 current records and all three historical nutrition blocks unchanged/excluded. The first full suite was 1,521/1,534; the latest full run stopped with a process-launch ESRCH error, and three reset-flow test fixtures still used passwords shorter than the required 15 characters. A test-only fixture correction is underway; do not weaken the application policy.
 - The workspace deep-link fix is still unpublished; public `/chef-subscription` returns 404 because the published build is older than the source fix. No publish, live Stripe call, production data read/write, payment activation or migration has been performed.
 
 **Next Hospitality gate:** complete the source-only update, verify the full test report, then seek explicit approval before any publish that would clear the production 404.
@@ -65,7 +68,7 @@ No finance, CRM or HR production connector should be activated until its source,
 
 - Draft PR #127 upgrades vulnerable pinned dependencies, hardens untrusted XML parsing with defusedxml, keeps the development server loopback-only, and adds free dependency and static-analysis workflows.
 - Exact-head core CI run #48237259096: 1,200 passed, 7 warnings.
-- Exact-head security audit run #48237258656: dependency audit and high-confidence Bandit gate passed.
+- Exact-head security audit run #48239941246 on consolidated PR #129: dependency audit and high-confidence Bandit gate passed.
 - Nine medium-confidence B608 SQL-construction warnings remain visible and were manually reviewed as fixed/allowlisted SQL fragments with bound values. Review notes are in `docs/SECURITY_SCAN_REVIEW_2026-12-09.md`.
 - These controls do not establish SOC 2, ISO 27001, Cyber Essentials or UK GDPR compliance and do not replace independent penetration testing.
 
