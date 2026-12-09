@@ -48,7 +48,8 @@ def _principal(scopes=frozenset({"finance:access"}), tenant_id="org-a"):
 def test_default_registry_contains_the_planned_independent_departments():
     registry = build_default_department_registry(_capabilities())
     assert [item.module_id for item in registry.list_definitions()] == [
-        "finance", "hospitality", "hr", "legal", "media", "professor", "trading", "velvet"
+        "customer-operations", "finance", "hospitality", "hr", "legal", "media",
+        "professor", "trading", "velvet"
     ]
     assert registry.get("finance").lifecycle_state == "planned"
     assert registry.get("velvet").data_classification == "adult_sensitive"
@@ -147,3 +148,24 @@ def test_department_capabilities_are_bound_to_the_existing_capability_catalogue(
         _capabilities(),
     )
     assert registry.get("finance").capabilities == (("research.lookup", "1"),)
+
+
+def test_customer_operations_is_a_planned_professor_governed_department():
+    registry = build_default_department_registry(_capabilities())
+    definition = registry.get("customer-operations")
+
+    assert definition is not None
+    assert definition.lifecycle_state == "planned"
+    assert definition.data_classification == "confidential"
+    assert definition.dependencies == ("professor",)
+    assert definition.required_scopes == ("customer-operations:access",)
+
+
+def test_customer_operations_cannot_be_enabled_until_its_lifecycle_gate_opens():
+    registry = build_default_department_registry(_capabilities())
+    with pytest.raises(AuthorizationDenied):
+        registry.authorize(
+            _principal(frozenset({"customer-operations:access"})),
+            "customer-operations",
+            {"customer-operations", "professor"},
+        )
