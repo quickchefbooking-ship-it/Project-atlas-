@@ -222,22 +222,35 @@ def test_request_cannot_supply_assistant_role_or_extra_fields(tmp_path):
     assert response.status_code == 422
 
 
-def test_conversation_delete_removes_message_content(tmp_path):
+def test_conversation_delete_removes_message_and_replayable_answer_content(tmp_path):
     client, db_path = make_client(tmp_path)
-    created = client.post("/professor/conversation", json={"message": "Erase this"})
+    payload = {"message": "Erase this private answer", "idempotency_key": "erase-response-001"}
+    created = client.post("/professor/conversation", json=payload)
+    assert created.status_code == 200
     conversation_id = created.json()["conversation_id"]
+    assert "response" in created.json()
 
     deleted = client.delete(f"/professor/conversations/{conversation_id}")
     assert deleted.status_code == 204
     missing = client.get(f"/professor/conversations/{conversation_id}")
     assert missing.status_code == 404
 
+    replay = client.post("/professor/conversation", json=payload)
+    assert replay.status_code == 410
+    assert "deleted" in replay.json()["detail"].lower()
+
     db = sqlite3.connect(db_path)
     count = db.execute(
         "SELECT COUNT(*) FROM tenant_professor_conversation_messages"
     ).fetchone()[0]
+    saved_response = db.execute(
+        "SELECT response_json FROM tenant_professor_requests WHERE idempotency_key=?",
+        ("erase-response-001",),
+    ).fetchone()[0]
     db.close()
     assert count == 0
+    assert "Erase this private answer" not in saved_response
+    assert "response" not in saved_response
 
 
 
