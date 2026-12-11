@@ -1,4 +1,6 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -12,7 +14,7 @@ from atlas_engine.professor_reasoning_audit_api import router as audit_router
 from atlas_engine.tenant_conversation_repository import TenantConversationRepository, initialize_tenant_conversation_schema
 from atlas_engine.tenant_reasoning_audit import TenantReasoningAuditRepository, initialize_reasoning_audit_schema
 from atlas_engine.tenant_professor_memory import TenantProfessorMemoryRepository, initialize_tenant_memory_schema
-from atlas_engine.tenant_professor_requests import initialize_professor_request_schema
+from atlas_engine.tenant_professor_requests import (\n    TenantProfessorRequestRepository, initialize_professor_request_schema,\n)
 
 
 SCOPES = frozenset({
@@ -492,3 +494,87 @@ def test_pending_idempotency_key_is_not_reexecuted(tmp_path):
     assert response.status_code == 409
     assert "already reserved" in response.json()["detail"]
     assert len(client.app.state.test_provider.calls) == before
+
+
+
+def test_concurrent_same_key_reservations_have_exactly_one_winner(tmp_path):
+    db_path = tmp_path / "concurrent-requests.sqlite"
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    initialize_professor_request_schema(db)
+    db.close()
+
+    principal = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+    )
+    request_hash = TenantProfessorRequestRepository.canonical_hash(
+        message="Concurrent request", conversation_id=None
+    )
+    barrier = Barrier(2)
+
+    def reserve_once():
+        connection = sqlite3.connect(db_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        try:
+            repository = TenantProfessorRequestRepository(connection, principal)
+            barrier.wait(timeout=5)
+            return repository.reserve(
+                key="concurrent-key", request_hash=request_hash
+            )
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        reservations = list(pool.map(lambda _index: reserve_once(), range(2)))
+
+    assert sum(item.created for item in reservations) == 1
+    assert all(item.status == "pending" for item in reservations)
+    assert all(item.request_hash == request_hash for item in reservations)
+
+
+def test_idempotency_keys_are_isolated_by_tenant_and_owner(tmp_path):
+    db_path = tmp_path / "scoped-requests.sqlite"
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    initialize_professor_request_schema(db)
+
+    principals = (
+        RequestPrincipal(
+            "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+        ),
+        RequestPrincipal(
+            "https://issuer.example.test", "bob", "tenant-a", True, SCOPES
+        ),
+        RequestPrincipal(
+            "https://issuer.example.test", "alice", "tenant-b", True, SCOPES
+        ),
+    )
+    request_hash = TenantProfessorRequestRepository.canonical_hash(
+        message="Same key, separate security scope", conversation_id=None
+    )
+
+    reservations = [
+        TenantProfessorRequestRepository(db, principal).reserve(
+            key="shared-key", request_hash=request_hash
+        )
+        for principal in principals
+    ]
+    assert all(item.created for item in reservations)
+
+    # Each security scope can independently complete its own reservation.
+    for principal in principals:
+        TenantProfessorRequestRepository(db, principal).complete(
+            key="shared-key",
+            request_hash=request_hash,
+            response={"owner": principal.subject, "tenant": principal.tenant_id},
+        )
+
+    db.close()
+    check = sqlite3.connect(db_path)
+    rows = check.execute(
+        "SELECT tenant_id, COUNT(*) FROM tenant_professor_requests GROUP BY tenant_id"
+    ).fetchall()
+    check.close()
+    assert sorted((row[0], row[1]) for row in rows) == [
+        ("tenant-a", 2), ("tenant-b", 1)
+    ]
