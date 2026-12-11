@@ -17,8 +17,8 @@ This plan is governed by the existing Professor architecture and the two-way com
 |---|---|---|---|
 | 1 | Baseline architecture and branch review | Verified | Existing APIs, repositories, security controls and branch boundaries inspected. |
 | 2 | Two-way communication contract | Documented; CI passed | Contract in docs/PROFESSOR_TWO_WAY_COMMUNICATION_CONTRACT.md; exact-head core tests and security audit green. |
-| 3 | Conversation + audit write consistency | Open — P0 | Failure injection proves conversation messages, audit record and terminal request state commit or roll back together. |
-| 4 | Idempotent request lifecycle | Open — P0 | Tenant/owner-scoped request key and canonical payload hash; same key/hash safely replays; changed hash conflicts; concurrency tests pass. |
+| 3 | Conversation + audit write consistency | Implemented; atomicity CI passed | Conversation + audit share one caller-owned transaction; failure-injection test proves rollback. Point 4 additionally completes the request record inside this same transaction. Exact-head CI passed for recorded commits; retain regression coverage. |
+| 4 | Idempotent request lifecycle | In progress — P0 | Durable tenant/owner-scoped reservation, canonical payload hash, completed-response replay, changed-payload conflict, pending duplicate protection, and atomic request+conversation+audit completion implemented. Remaining: concurrency, cross-tenant/owner isolation, timeout/interruption/reconciliation, privacy/retention and migration review. |
 | 5 | Authenticated two-way gateway | Open — P1 | Server-verified identity, bounded envelope, correlation ID, scoped evidence and audit provenance; no client-supplied tenant or permissions. |
 | 6 | Gateway security and recovery | Open — P1 | Tenant-isolation, replay, injection, timeout, interruption and recovery tests pass. |
 | 7 | Professor-to-paper-trading integration | Open — P2 | Approved strategy maps to paper-only engine with preserved reviewer, candidate hash, account scope and risk controls. |
@@ -28,11 +28,9 @@ This plan is governed by the existing Professor architecture and the two-way com
 
 ## Immediate P0 implementation notes
 
-The existing conversation endpoint calls TenantConversationRepository.append_turn() and then TenantReasoningAuditRepository.append() as separate repository operations. The first operation commits its own transaction. The second can fail after the user/assistant pair has already persisted. Existing test coverage explicitly reproduces this gap.
+Historical defect note (resolved in current branch): the conversation endpoint previously risked committing the turn before the audit append. The repositories now support caller-owned transaction management, and the endpoint writes the conversation pair, audit entry and completed idempotency response within one `BEGIN IMMEDIATE` transaction. The failure-injection test verifies the conversation and audit writes roll back together. Keep the provider call outside the write transaction.
 
-The fix must not simply wrap these current methods in another transaction: both repository methods own transaction contexts and can commit the shared SQLite connection. Refactor toward explicit transaction ownership or a single higher-level persistence operation. Keep the reasoning-provider call outside the write transaction.
-
-Recommended lifecycle:
+Implemented lifecycle (with remaining assurance work):
 1. Validate verified principal and bounded request.
 2. Reserve a unique idempotency key scoped to tenant and owner, with a canonical request hash.
 3. If the key already exists with the same hash, return the existing completed result or a bounded in-progress response; if the hash differs, return conflict.
