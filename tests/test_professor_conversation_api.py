@@ -473,6 +473,7 @@ def test_reusing_idempotency_key_with_changed_payload_returns_conflict(tmp_path)
 def test_pending_idempotency_key_is_not_reexecuted(tmp_path):
     client, db_path = make_client(tmp_path)
     db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
     from atlas_engine.tenant_professor_requests import TenantProfessorRequestRepository
     principal = RequestPrincipal(
         "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
