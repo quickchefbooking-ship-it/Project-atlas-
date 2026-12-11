@@ -179,12 +179,12 @@ def professor_conversation(
     except (ConversationNotConfigured, ReasoningProviderError, ReasoningPipelineError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor could not complete this response. No conversation turn was committed; you can safely retry.",
+            detail="Professor could not confirm completion. This request remains pending; do not resubmit it under a new key until it has been reconciled.",
         ) from None
     except sqlite3.Error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor storage is temporarily unavailable. The conversation turn and its audit record were not committed; you can safely retry.",
+            detail="Professor storage is temporarily unavailable. The conversation turn and audit record were not committed; the request remains pending and requires reconciliation before retry.",
         ) from None
     finally:
         db.close()
