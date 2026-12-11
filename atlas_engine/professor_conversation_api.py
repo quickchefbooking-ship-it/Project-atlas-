@@ -64,8 +64,19 @@ def professor_conversation(
             detail="Professor's conversational reasoning service is not configured.",
         )
     db, repository = _repository(request, principal)
+    request_repository = TenantProfessorRequestRepository(db, principal)
+    idempotency_key = payload.idempotency_key or uuid.uuid4().hex
+    request_hash = request_repository.canonical_hash(
+        message=payload.message, conversation_id=payload.conversation_id
+    )
     conversation_id = payload.conversation_id or uuid.uuid4().hex
     try:
+        reservation = request_repository.reserve(key=idempotency_key, request_hash=request_hash)
+        if reservation.status == "completed" and reservation.response_json:
+            import json
+            return json.loads(reservation.response_json)
+        if reservation.status == "pending":
+            raise IdempotencyInProgress("Request is already reserved and has no completed result.")
         is_new_conversation = payload.conversation_id is None
         if is_new_conversation:
             prior_messages = ()
@@ -147,6 +158,10 @@ def professor_conversation(
             "memory_references": list(reasoning.memory_proposal_ids),
             "evidence": [{"document_id": item["document_id"], "title": item["title"], "url": item["url"], "trust_level": item["trust_level"], "content_sha256": item["content_sha256"]} for item in evidence],
         }
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except IdempotencyInProgress as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Conversation access denied.") from None
     except ConversationNotFound:
