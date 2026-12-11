@@ -46,6 +46,7 @@ from atlas_engine.openai_compatible_provider import (
     load_provider_from_environment,
 )
 from atlas_engine.tenant_conversation_repository import initialize_tenant_conversation_schema
+from atlas_engine.tenant_professor_requests import initialize_professor_request_schema
 from atlas_engine.tenant_professor_memory import initialize_tenant_memory_schema
 from atlas_engine.professor_memory_api import router as professor_memory_router
 from atlas_engine.tenant_evaluation_repository import initialize_tenant_evaluation_schema
@@ -208,6 +209,7 @@ def _initialize_tenant_data_store() -> Optional[str]:
         initialize_tenant_approved_source_schema(connection)
         initialize_tenant_source_assessment_schema(connection)
         initialize_tenant_conversation_schema(connection)
+        initialize_professor_request_schema(connection)
         initialize_tenant_evaluation_schema(connection)
         initialize_reasoning_audit_schema(connection)
         initialize_tenant_lesson_review_schema(connection)
