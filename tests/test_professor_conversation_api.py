@@ -580,3 +580,42 @@ def test_idempotency_keys_are_isolated_by_tenant_and_owner(tmp_path):
     assert sorted((row[0], row[1]) for row in rows) == [
         ("tenant-a", 2), ("tenant-b", 1)
     ]
+
+def test_provider_failure_keeps_reservation_pending_and_prevents_blind_replay(tmp_path):
+    from atlas_engine.openai_compatible_provider import ReasoningProviderError
+
+    class CountingFailingProvider:
+        name = "test-timeout"
+
+        def __init__(self):
+            self.calls = 0
+
+        def respond(self, conversation):
+            self.calls += 1
+            raise ReasoningProviderError("provider timeout")
+
+    client, db_path = make_client(tmp_path)
+    provider = CountingFailingProvider()
+    client.app.state.conversation_service = ConversationService(provider)
+    payload = {
+        "message": "Do not execute this twice after timeout",
+        "idempotency_key": "timeout-recovery-001",
+    }
+
+    first = client.post("/professor/conversation", json=payload)
+    assert first.status_code == 503
+    assert provider.calls == 1
+
+    db = sqlite3.connect(db_path)
+    request = db.execute(
+        """SELECT status, response_json FROM tenant_professor_requests
+           WHERE idempotency_key=?""",
+        ("timeout-recovery-001",),
+    ).fetchone()
+    db.close()
+    assert request == ("pending", None)
+
+    retry = client.post("/professor/conversation", json=payload)
+    assert retry.status_code == 409
+    assert "already reserved" in retry.json()["detail"]
+    assert provider.calls == 1
