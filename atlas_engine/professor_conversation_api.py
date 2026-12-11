@@ -22,6 +22,7 @@ from .professor_reasoning_pipeline import ReasoningPipelineError
 from .professor_reasoning_context import build_reasoning_evidence, format_evidence_context
 from .tenant_reasoning_audit import TenantReasoningAuditRepository
 from .tenant_professor_memory import TenantProfessorMemoryRepository
+from .tenant_professor_requests import IdempotencyConflict, IdempotencyInProgress, TenantProfessorRequestRepository, initialize_professor_request_schema
 from .tenant_conversation_repository import (
     ConversationNotFound,
     TenantConversationRepository,
@@ -34,6 +35,7 @@ class ProfessorTurnInput(BaseModel):
     model_config = {"extra": "forbid"}
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    idempotency_key: Optional[str] = Field(default=None, min_length=1, max_length=128)
 
 
 def _repository(request: Request, principal: RequestPrincipal):
@@ -45,6 +47,7 @@ def _repository(request: Request, principal: RequestPrincipal):
         )
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
+    initialize_professor_request_schema(db)
     return db, TenantConversationRepository(db, principal)
 
 
