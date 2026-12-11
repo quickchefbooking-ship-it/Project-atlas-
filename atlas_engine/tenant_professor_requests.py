@@ -102,20 +102,22 @@ class TenantProfessorRequestRepository:
             raise IdempotencyConflict("Idempotency key was already used for a different request.")
         return RequestReservation(row["request_sha256"], row["status"], row["response_json"])
 
-    def complete(self, *, key: str, request_hash: str, response: dict) -> None:
+    def complete(self, *, key: str, request_hash: str, response: dict, manage_transaction: bool = True) -> None:
         self._authorize()
         encoded = json.dumps(
             response, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
             allow_nan=False,
         )
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
-            cursor = self.db.execute(
-                """UPDATE tenant_professor_requests
-                   SET status='completed',response_json=?,updated_at=CURRENT_TIMESTAMP
-                   WHERE tenant_id=? AND owner_key=? AND idempotency_key=?
-                     AND request_sha256=? AND status='pending'""",
-                (encoded, self.principal.tenant_id, self.owner_key, key, request_hash),
-            )
-            if cursor.rowcount != 1:
-                raise IdempotencyInProgress("Request reservation is no longer pending.")
+        statement = """UPDATE tenant_professor_requests
+           SET status='completed',response_json=?,updated_at=CURRENT_TIMESTAMP
+           WHERE tenant_id=? AND owner_key=? AND idempotency_key=?
+             AND request_sha256=? AND status='pending'"""
+        args = (encoded, self.principal.tenant_id, self.owner_key, key, request_hash)
+        if manage_transaction:
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                cursor = self.db.execute(statement, args)
+        else:
+            cursor = self.db.execute(statement, args)
+        if cursor.rowcount != 1:
+            raise IdempotencyInProgress("Request reservation is no longer pending.")
