@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from contextlib import nullcontext
 from dataclasses import dataclass
 from .identity_policy import RequestPrincipal, authorize_tenant_resource
 
@@ -83,7 +84,8 @@ class TenantReasoningAuditRepository:
 
     def append(self, *, conversation_id: str, request_text: str,
                response_text: str, context_text: str, provider: str,
-               model: str, evidence: list[dict], metadata: dict | None = None) -> ReasoningAuditRecord:
+               model: str, evidence: list[dict], metadata: dict | None = None,
+               manage_transaction: bool = True) -> ReasoningAuditRecord:
         self._authorize()
         if not isinstance(conversation_id, str) or not conversation_id.strip() or len(conversation_id) > 128:
             raise ValueError("Invalid conversation identifier.")
@@ -134,8 +136,10 @@ class TenantReasoningAuditRepository:
         response_hash = self.digest(response_text)
         context_hash = self.digest(context_text)
         encoded = json.dumps(safe_evidence, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        transaction = self.db if manage_transaction else nullcontext()
+        with transaction:
+            if manage_transaction:
+                self.db.execute("BEGIN IMMEDIATE")
             previous = self.db.execute(
                 """SELECT record_hash FROM tenant_professor_reasoning_audit
                    WHERE tenant_id=? AND owner_key=? ORDER BY audit_id DESC LIMIT 1""",
