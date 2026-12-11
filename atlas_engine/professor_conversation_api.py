@@ -77,7 +77,13 @@ def professor_conversation(
         reservation = request_repository.reserve(key=idempotency_key, request_hash=request_hash)
         if reservation.status == "completed" and reservation.response_json:
             import json
-            return json.loads(reservation.response_json)
+            saved_response = json.loads(reservation.response_json)
+            if saved_response.get("_redacted") is True:
+                raise HTTPException(
+                    status_code=410,
+                    detail="This conversation was deleted; its saved response is no longer available.",
+                )
+            return saved_response
         if reservation.status == "pending" and not reservation.created:
             raise IdempotencyInProgress("Request is already reserved and has no completed result.")
         is_new_conversation = payload.conversation_id is None
@@ -243,7 +249,13 @@ def delete_professor_conversation(
 ):
     db, repository = _repository(request, principal)
     try:
-        repository.delete(conversation_id)
+        request_repository = TenantProfessorRequestRepository(db, principal)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            repository.delete(conversation_id, manage_transaction=False)
+            request_repository.redact_conversation_responses(
+                conversation_id=conversation_id, manage_transaction=False
+            )
         return None
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Conversation deletion denied.") from None
