@@ -29,6 +29,7 @@ class RequestReservation:
     request_hash: str
     status: str
     response_json: str | None
+    created: bool
 
 
 def initialize_professor_request_schema(db: sqlite3.Connection) -> None:
@@ -84,8 +85,7 @@ class TenantProfessorRequestRepository:
         if not isinstance(request_hash, str) or len(request_hash) != 64:
             raise ValueError("Invalid canonical request hash.")
         with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
-            self.db.execute(
+            inserted = self.db.execute(
                 """INSERT INTO tenant_professor_requests
                    (tenant_id,owner_key,idempotency_key,request_sha256,status)
                    VALUES(?,?,?,?, 'pending')
@@ -100,7 +100,7 @@ class TenantProfessorRequestRepository:
             ).fetchone()
         if row["request_sha256"] != request_hash:
             raise IdempotencyConflict("Idempotency key was already used for a different request.")
-        return RequestReservation(row["request_sha256"], row["status"], row["response_json"])
+        return RequestReservation(row["request_sha256"], row["status"], row["response_json"], inserted.rowcount == 1)
 
     def complete(self, *, key: str, request_hash: str, response: dict, manage_transaction: bool = True) -> None:
         self._authorize()
