@@ -12,6 +12,7 @@ from atlas_engine.professor_reasoning_audit_api import router as audit_router
 from atlas_engine.tenant_conversation_repository import TenantConversationRepository, initialize_tenant_conversation_schema
 from atlas_engine.tenant_reasoning_audit import TenantReasoningAuditRepository, initialize_reasoning_audit_schema
 from atlas_engine.tenant_professor_memory import TenantProfessorMemoryRepository, initialize_tenant_memory_schema
+from atlas_engine.tenant_professor_requests import initialize_professor_request_schema
 
 
 SCOPES = frozenset({
@@ -51,6 +52,7 @@ def make_client(tmp_path, principal=None, configured=True):
     initialize_tenant_conversation_schema(db)
     initialize_reasoning_audit_schema(db)
     initialize_tenant_memory_schema(db)
+    initialize_professor_request_schema(db)
     db.close()
 
     app = FastAPI()
@@ -436,3 +438,55 @@ def test_conversation_requires_explicit_professor_chat_scope(tmp_path):
     ).fetchone()[0]
     db.close()
     assert count == 0
+
+
+
+def test_same_idempotency_key_and_payload_replays_saved_response_without_provider_call(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    payload = {"message": "Return exactly once", "idempotency_key": "retry-001"}
+    first = client.post("/professor/conversation", json=payload)
+    assert first.status_code == 200
+    provider_calls = len(client.app.state.test_provider.calls)
+
+    replay = client.post("/professor/conversation", json=payload)
+    assert replay.status_code == 200
+    assert replay.json() == first.json()
+    assert len(client.app.state.test_provider.calls) == provider_calls
+
+
+def test_reusing_idempotency_key_with_changed_payload_returns_conflict(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    first = client.post(
+        "/professor/conversation",
+        json={"message": "Original request", "idempotency_key": "retry-002"},
+    )
+    assert first.status_code == 200
+
+    conflict = client.post(
+        "/professor/conversation",
+        json={"message": "Changed request", "idempotency_key": "retry-002"},
+    )
+    assert conflict.status_code == 409
+    assert "different request" in conflict.json()["detail"]
+
+
+def test_pending_idempotency_key_is_not_reexecuted(tmp_path):
+    client, db_path = make_client(tmp_path)
+    db = sqlite3.connect(db_path)
+    from atlas_engine.tenant_professor_requests import TenantProfessorRequestRepository
+    principal = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+    )
+    requests = TenantProfessorRequestRepository(db, principal)
+    request_hash = requests.canonical_hash(message="Uncertain request", conversation_id=None)
+    requests.reserve(key="retry-003", request_hash=request_hash)
+    db.close()
+
+    before = len(client.app.state.test_provider.calls)
+    response = client.post(
+        "/professor/conversation",
+        json={"message": "Uncertain request", "idempotency_key": "retry-003"},
+    )
+    assert response.status_code == 409
+    assert "already reserved" in response.json()["detail"]
+    assert len(client.app.state.test_provider.calls) == before
