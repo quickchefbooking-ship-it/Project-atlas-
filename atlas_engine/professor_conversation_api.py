@@ -127,13 +127,13 @@ def professor_conversation(
                 provider=provider_name, model=model_name, evidence=evidence,
                 manage_transaction=False,
                 metadata={
-                "status": reasoning.status,
-                "step_count": len(reasoning.blueprint.steps) if reasoning.blueprint else 0,
-                "critique_accepted": reasoning.critique.accepted_for_delivery if reasoning.critique else False,
-                "goal_coverage": reasoning.critique.goal_coverage if reasoning.critique else 0.0,
-                "action_boundary": reasoning.preparation.frame.action_boundary.value,
-                "execution_enabled": False,
-                "memory_proposal_ids": list(reasoning.memory_proposal_ids),
+                    "status": reasoning.status,
+                    "step_count": len(reasoning.blueprint.steps) if reasoning.blueprint else 0,
+                    "critique_accepted": reasoning.critique.accepted_for_delivery if reasoning.critique else False,
+                    "goal_coverage": reasoning.critique.goal_coverage if reasoning.critique else 0.0,
+                    "action_boundary": reasoning.preparation.frame.action_boundary.value,
+                    "execution_enabled": False,
+                    "memory_proposal_ids": list(reasoning.memory_proposal_ids),
                 },
             )
         return {
@@ -156,7 +156,7 @@ def professor_conversation(
     except (ConversationNotConfigured, ReasoningProviderError, ReasoningPipelineError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor could not complete this response. Your message may be saved; retry safely.",
+            detail="Professor could not complete this response. No conversation turn was committed; you can safely retry.",
         ) from None
     except sqlite3.Error:
         raise HTTPException(
