@@ -14,7 +14,9 @@ from atlas_engine.professor_reasoning_audit_api import router as audit_router
 from atlas_engine.tenant_conversation_repository import TenantConversationRepository, initialize_tenant_conversation_schema
 from atlas_engine.tenant_reasoning_audit import TenantReasoningAuditRepository, initialize_reasoning_audit_schema
 from atlas_engine.tenant_professor_memory import TenantProfessorMemoryRepository, initialize_tenant_memory_schema
-from atlas_engine.tenant_professor_requests import (\n    TenantProfessorRequestRepository, initialize_professor_request_schema,\n)
+from atlas_engine.tenant_professor_requests import (
+    TenantProfessorRequestRepository, initialize_professor_request_schema,
+)
 
 
 SCOPES = frozenset({
