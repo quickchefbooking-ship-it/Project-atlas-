@@ -110,17 +110,23 @@ def professor_conversation(
             raise ReasoningProviderError(
                 "Professor answer exceeds the conversation persistence limit."
             )
-        repository.append_turn(
-            conversation_id,
-            payload.message,
-            response_text,
-            create_if_missing=is_new_conversation,
-        )
-        audit = TenantReasoningAuditRepository(db, principal).append(
-            conversation_id=conversation_id, request_text=payload.message,
-            response_text=response_text, context_text=system_context,
-            provider=provider_name, model=model_name, evidence=evidence,
-            metadata={
+        # The provider call is complete. Persist the conversation pair and
+        # audit-chain record in one caller-owned transaction.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            repository.append_turn(
+                conversation_id,
+                payload.message,
+                response_text,
+                create_if_missing=is_new_conversation,
+                manage_transaction=False,
+            )
+            audit = TenantReasoningAuditRepository(db, principal).append(
+                conversation_id=conversation_id, request_text=payload.message,
+                response_text=response_text, context_text=system_context,
+                provider=provider_name, model=model_name, evidence=evidence,
+                manage_transaction=False,
+                metadata={
                 "status": reasoning.status,
                 "step_count": len(reasoning.blueprint.steps) if reasoning.blueprint else 0,
                 "critique_accepted": reasoning.critique.accepted_for_delivery if reasoning.critique else False,
@@ -128,8 +134,8 @@ def professor_conversation(
                 "action_boundary": reasoning.preparation.frame.action_boundary.value,
                 "execution_enabled": False,
                 "memory_proposal_ids": list(reasoning.memory_proposal_ids),
-            },
-        )
+                },
+            )
         return {
             "audit_id": audit.audit_id,
             "conversation_id": conversation_id,
@@ -155,7 +161,7 @@ def professor_conversation(
     except sqlite3.Error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor storage is temporarily unavailable. Your turn may already be saved; refresh conversation history before retrying.",
+            detail="Professor storage is temporarily unavailable. The conversation turn and its audit record were not committed; you can safely retry.",
         ) from None
     finally:
         db.close()
