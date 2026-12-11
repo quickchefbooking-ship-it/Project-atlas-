@@ -78,7 +78,7 @@ def professor_conversation(
         if reservation.status == "completed" and reservation.response_json:
             import json
             return json.loads(reservation.response_json)
-        if reservation.status == "pending":
+        if reservation.status == "pending" and not reservation.created:
             raise IdempotencyInProgress("Request is already reserved and has no completed result.")
         is_new_conversation = payload.conversation_id is None
         if is_new_conversation:
