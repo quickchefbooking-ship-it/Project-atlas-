@@ -308,7 +308,8 @@ def test_audit_write_failure_rolls_back_entire_turn_before_retry(tmp_path, monke
     assert response.status_code == 503
     detail = response.json()["detail"]
     assert "were not committed" in detail
-    assert "safely retry" in detail
+    assert "remains pending" in detail
+    assert "reconciliation" in detail
     assert "private audit backend detail" not in detail
 
     db = sqlite3.connect(db_path)
