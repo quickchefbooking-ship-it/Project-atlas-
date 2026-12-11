@@ -47,7 +47,6 @@ def _repository(request: Request, principal: RequestPrincipal):
         )
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
-    initialize_professor_request_schema(db)
     return db, TenantConversationRepository(db, principal)
 
 
