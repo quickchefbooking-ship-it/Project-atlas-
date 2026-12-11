@@ -121,3 +121,44 @@ class TenantProfessorRequestRepository:
             cursor = self.db.execute(statement, args)
         if cursor.rowcount != 1:
             raise IdempotencyInProgress("Request reservation is no longer pending.")
+
+
+    def redact_conversation_responses(
+        self, *, conversation_id: str, manage_transaction: bool = True
+    ) -> int:
+        """Erase replayable answer bodies while retaining minimal idempotency tombstones."""
+        self._authorize()
+        query = """SELECT idempotency_key,response_json
+                   FROM tenant_professor_requests
+                   WHERE tenant_id=? AND owner_key=? AND status='completed'
+                     AND response_json IS NOT NULL"""
+        args = (self.principal.tenant_id, self.owner_key)
+
+        def redact() -> int:
+            rows = self.db.execute(query, args).fetchall()
+            changed = 0
+            for row in rows:
+                try:
+                    response = json.loads(row["response_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if response.get("conversation_id") != conversation_id:
+                    continue
+                cursor = self.db.execute(
+                    """UPDATE tenant_professor_requests
+                       SET response_json=?,updated_at=CURRENT_TIMESTAMP
+                       WHERE tenant_id=? AND owner_key=? AND idempotency_key=?
+                         AND status='completed'""",
+                    (
+                        json.dumps({"_redacted": True}, separators=(",", ":")),
+                        self.principal.tenant_id, self.owner_key, row["idempotency_key"],
+                    ),
+                )
+                changed += cursor.rowcount
+            return changed
+
+        if manage_transaction:
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                return redact()
+        return redact()
