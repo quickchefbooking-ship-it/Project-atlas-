@@ -296,11 +296,11 @@ class TenantConversationRepository:
             )
         return stored[0], stored[1]
 
-    def delete(self, conversation_id: str) -> None:
+    def delete(self, conversation_id: str, *, manage_transaction: bool = True) -> None:
         self._auth("conversations:delete")
         conversation_id = self._validate_id(conversation_id)
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+
+        def perform_delete() -> None:
             cursor = self.db.execute(
                 """DELETE FROM tenant_professor_conversations
                    WHERE tenant_id=? AND owner_key=? AND conversation_id=?""",
@@ -313,3 +313,10 @@ class TenantConversationRepository:
                    (tenant_id,owner_key,conversation_id) VALUES(?,?,?)""",
                 (self.principal.tenant_id, self.owner_key, conversation_id),
             )
+
+        if manage_transaction:
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                perform_delete()
+        else:
+            perform_delete()
