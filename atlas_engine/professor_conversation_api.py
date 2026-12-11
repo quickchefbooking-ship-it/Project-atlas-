@@ -147,17 +147,22 @@ def professor_conversation(
                     "memory_proposal_ids": list(reasoning.memory_proposal_ids),
                 },
             )
-        return {
-            "audit_id": audit.audit_id,
-            "conversation_id": conversation_id,
-            "response": response_text,
-            "provider": provider_name,
-            "model": model_name,
-            "reasoning_status": reasoning.status,
-            "execution_enabled": False,
-            "memory_references": list(reasoning.memory_proposal_ids),
-            "evidence": [{"document_id": item["document_id"], "title": item["title"], "url": item["url"], "trust_level": item["trust_level"], "content_sha256": item["content_sha256"]} for item in evidence],
-        }
+            response_payload = {
+                "audit_id": audit.audit_id,
+                "conversation_id": conversation_id,
+                "response": response_text,
+                "provider": provider_name,
+                "model": model_name,
+                "reasoning_status": reasoning.status,
+                "execution_enabled": False,
+                "memory_references": list(reasoning.memory_proposal_ids),
+                "evidence": [{"document_id": item["document_id"], "title": item["title"], "url": item["url"], "trust_level": item["trust_level"], "content_sha256": item["content_sha256"]} for item in evidence],
+            }
+            request_repository.complete(
+                key=idempotency_key, request_hash=request_hash,
+                response=response_payload, manage_transaction=False,
+            )
+        return response_payload
     except IdempotencyConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except IdempotencyInProgress as exc:
