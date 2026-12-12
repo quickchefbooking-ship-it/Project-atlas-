@@ -94,29 +94,27 @@ Compare the same benchmark before and after a memory/prompt change. Do not use b
 This document and its branch do not create a running bridge, configure production identity, enable a worker, deploy code, or establish continuous communication with this ChatGPT session. Those require a trusted deployment, credentials, runtime configuration and passing integration evidence. No merge, production deployment, live trading or external side effect is authorized by this work.
 
 
-## Newly verified implementation finding — write consistency
+## Verified implementation update — request consistency
 
-The existing conversation API has a tested partial-write condition: it persists the conversation turn and then appends the reasoning audit as a separate operation. The test `test_audit_write_failure_warns_turn_may_be_saved_before_retry` deliberately makes the audit append fail and verifies that the conversation messages remain saved while the audit table has no corresponding record. The endpoint returns 503 and tells the caller to refresh history before retrying.
+The current implementation has closed the previously documented partial-write gap. The conversation route now reserves a tenant-and-owner-scoped idempotency key before provider work. It performs provider reasoning outside the SQLite write transaction, then commits the conversation pair, reasoning audit record and completed replay response in one caller-owned transaction. The API tests now assert that an audit-write failure rolls back the conversation and messages, that a completed request replays without a second provider call, that a changed payload conflicts, that concurrent reservations have one winner, and that a pending request is not blindly re-executed.
 
-This is transparent failure handling, but it is not an atomic request record. It creates an ambiguous retry/reconciliation boundary for an external gateway. Treat this as a release blocker for automated two-way delivery.
+This is a meaningful reliability improvement, but it is not a complete recovery system and does not make the external bridge operational.
 
-### Required remediation before gateway work
+### Remaining recovery gap
 
-1. Introduce a single request lifecycle record, scoped by verified tenant and owner, with a unique correlation/idempotency key and a canonical request hash.
-2. Atomically reserve that key before reasoning. A repeated key with the same request hash must return the existing completed result or a truthful in-progress state; the same key with a different hash must be rejected with conflict.
-3. Persist the user/assistant turn, reasoning audit, evidence references and terminal request state in one database transaction where the current storage architecture permits it. If provider reasoning happens outside the transaction, persist a durable pending state first and make completion/recovery explicit.
-4. Define bounded states such as `pending`, `completed`, and `failed_retryable`; do not report a completed response until the durable audit and conversation records agree.
-5. Add a reconciliation routine for stale pending requests. It must never rerun a provider call blindly after an ambiguous timeout; it should inspect durable state and either return the recorded result or mark the request for controlled recovery.
-6. Add concurrency tests for simultaneous duplicate keys, conflicting payload hashes, provider timeout, audit-write failure, process interruption between reasoning and commit, and successful replay.
-7. Preserve the existing first-party client contract when no idempotency key is supplied; the gateway must require one.
+- Provider or persistence failure leaves the reservation pending.
+- A duplicate pending request is rejected rather than retried.
+- There is no privileged operator reconciliation endpoint, explicit outcome-unknown/abandoned state transition, or audited recovery workflow.
+- Pending rows can therefore remain unresolved indefinitely.
+- No deployed external gateway, service identity, evidence-ingestion endpoint, or continuous ChatGPT–Professor connection is established by this branch.
 
-Do not attempt to solve this by merely wrapping the current calls in a superficial transaction: inspect the repository methods and SQLite transaction boundaries first. The reasoning provider call must not hold a write lock for its full duration.
+### Updated implementation order
 
-### Revised implementation order
+P0. Preserve the atomic conversation/audit/response transaction and exact-head CI coverage.
+P1. Design and implement a privileged, tenant-scoped reconciliation workflow with immutable audit events; never automatically retry an ambiguous provider outcome.
+P2. Add a correlation envelope and authenticated gateway adapter using a trusted short-lived service identity.
+P3. Add tenant-scoped evidence ingestion with source, retrieval time, author/system identity, content hash and correlation linkage.
+P4. Connect eligible evidence to the existing independent lesson review and separate owner-approval path; add held-out learning benchmarks and regression reporting.
+P5. Run end-to-end authentication, isolation, idempotency, prompt-injection, recovery and provenance tests; only then consider a separately approved deployment and real round-trip verification.
 
-P0. Resolve conversation/audit consistency and establish idempotent request lifecycle.
-P1. Add the gateway correlation envelope using that durable lifecycle.
-P2. Add tenant-scoped evidence ingestion and provenance.
-P3. Connect evidence to the existing independent lesson review and owner approval.
-P4. Add held-out learning benchmarks and regression reporting.
-P5. Configure and verify the deployed gateway only after the above tests pass.
+The provider call must remain outside the database write transaction. Do not enable worker execution, external side effects, live trading, broker orders, production writes or live payments as part of this communication build.
