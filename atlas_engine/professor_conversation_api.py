@@ -22,6 +22,7 @@ from .professor_reasoning_pipeline import ReasoningPipelineError
 from .professor_reasoning_context import build_reasoning_evidence, format_evidence_context
 from .tenant_reasoning_audit import TenantReasoningAuditRepository
 from .tenant_professor_memory import TenantProfessorMemoryRepository
+from .tenant_professor_requests import IdempotencyConflict, IdempotencyInProgress, TenantProfessorRequestRepository, initialize_professor_request_schema
 from .tenant_conversation_repository import (
     ConversationNotFound,
     TenantConversationRepository,
@@ -34,6 +35,7 @@ class ProfessorTurnInput(BaseModel):
     model_config = {"extra": "forbid"}
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    idempotency_key: Optional[str] = Field(default=None, min_length=1, max_length=128)
 
 
 def _repository(request: Request, principal: RequestPrincipal):
@@ -64,8 +66,25 @@ def professor_conversation(
             detail="Professor's conversational reasoning service is not configured.",
         )
     db, repository = _repository(request, principal)
+    request_repository = TenantProfessorRequestRepository(db, principal)
+    idempotency_key = payload.idempotency_key or uuid.uuid4().hex
+    request_hash = request_repository.canonical_hash(
+        message=payload.message, conversation_id=payload.conversation_id
+    )
     conversation_id = payload.conversation_id or uuid.uuid4().hex
     try:
+        reservation = request_repository.reserve(key=idempotency_key, request_hash=request_hash)
+        if reservation.status == "completed" and reservation.response_json:
+            import json
+            saved_response = json.loads(reservation.response_json)
+            if saved_response.get("_redacted") is True:
+                raise HTTPException(
+                    status_code=410,
+                    detail="This conversation was deleted; its saved response is no longer available.",
+                )
+            return saved_response
+        if reservation.status == "pending" and not reservation.created:
+            raise IdempotencyInProgress("Request is already reserved and has no completed result.")
         is_new_conversation = payload.conversation_id is None
         if is_new_conversation:
             prior_messages = ()
@@ -110,37 +129,52 @@ def professor_conversation(
             raise ReasoningProviderError(
                 "Professor answer exceeds the conversation persistence limit."
             )
-        repository.append_turn(
-            conversation_id,
-            payload.message,
-            response_text,
-            create_if_missing=is_new_conversation,
-        )
-        audit = TenantReasoningAuditRepository(db, principal).append(
-            conversation_id=conversation_id, request_text=payload.message,
-            response_text=response_text, context_text=system_context,
-            provider=provider_name, model=model_name, evidence=evidence,
-            metadata={
-                "status": reasoning.status,
-                "step_count": len(reasoning.blueprint.steps) if reasoning.blueprint else 0,
-                "critique_accepted": reasoning.critique.accepted_for_delivery if reasoning.critique else False,
-                "goal_coverage": reasoning.critique.goal_coverage if reasoning.critique else 0.0,
-                "action_boundary": reasoning.preparation.frame.action_boundary.value,
+        # The provider call is complete. Persist the conversation pair and
+        # audit-chain record in one caller-owned transaction.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            repository.append_turn(
+                conversation_id,
+                payload.message,
+                response_text,
+                create_if_missing=is_new_conversation,
+                manage_transaction=False,
+            )
+            audit = TenantReasoningAuditRepository(db, principal).append(
+                conversation_id=conversation_id, request_text=payload.message,
+                response_text=response_text, context_text=system_context,
+                provider=provider_name, model=model_name, evidence=evidence,
+                manage_transaction=False,
+                metadata={
+                    "status": reasoning.status,
+                    "step_count": len(reasoning.blueprint.steps) if reasoning.blueprint else 0,
+                    "critique_accepted": reasoning.critique.accepted_for_delivery if reasoning.critique else False,
+                    "goal_coverage": reasoning.critique.goal_coverage if reasoning.critique else 0.0,
+                    "action_boundary": reasoning.preparation.frame.action_boundary.value,
+                    "execution_enabled": False,
+                    "memory_proposal_ids": list(reasoning.memory_proposal_ids),
+                },
+            )
+            response_payload = {
+                "audit_id": audit.audit_id,
+                "conversation_id": conversation_id,
+                "response": response_text,
+                "provider": provider_name,
+                "model": model_name,
+                "reasoning_status": reasoning.status,
                 "execution_enabled": False,
-                "memory_proposal_ids": list(reasoning.memory_proposal_ids),
-            },
-        )
-        return {
-            "audit_id": audit.audit_id,
-            "conversation_id": conversation_id,
-            "response": response_text,
-            "provider": provider_name,
-            "model": model_name,
-            "reasoning_status": reasoning.status,
-            "execution_enabled": False,
-            "memory_references": list(reasoning.memory_proposal_ids),
-            "evidence": [{"document_id": item["document_id"], "title": item["title"], "url": item["url"], "trust_level": item["trust_level"], "content_sha256": item["content_sha256"]} for item in evidence],
-        }
+                "memory_references": list(reasoning.memory_proposal_ids),
+                "evidence": [{"document_id": item["document_id"], "title": item["title"], "url": item["url"], "trust_level": item["trust_level"], "content_sha256": item["content_sha256"]} for item in evidence],
+            }
+            request_repository.complete(
+                key=idempotency_key, request_hash=request_hash,
+                response=response_payload, manage_transaction=False,
+            )
+        return response_payload
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except IdempotencyInProgress as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Conversation access denied.") from None
     except ConversationNotFound:
@@ -150,12 +184,12 @@ def professor_conversation(
     except (ConversationNotConfigured, ReasoningProviderError, ReasoningPipelineError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor could not complete this response. Your message may be saved; retry safely.",
+            detail="Professor could not confirm completion. This request remains pending; do not resubmit it under a new key until it has been reconciled.",
         ) from None
     except sqlite3.Error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Professor storage is temporarily unavailable. Your turn may already be saved; refresh conversation history before retrying.",
+            detail="Professor storage is temporarily unavailable. The conversation turn and audit record were not committed; the request remains pending and requires reconciliation before retry.",
         ) from None
     finally:
         db.close()
@@ -214,7 +248,13 @@ def delete_professor_conversation(
 ):
     db, repository = _repository(request, principal)
     try:
-        repository.delete(conversation_id)
+        request_repository = TenantProfessorRequestRepository(db, principal)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            repository.delete(conversation_id, manage_transaction=False)
+            request_repository.redact_conversation_responses(
+                conversation_id=conversation_id, manage_transaction=False
+            )
         return None
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Conversation deletion denied.") from None

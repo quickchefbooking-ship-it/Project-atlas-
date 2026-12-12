@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from .identity_policy import RequestPrincipal, authorize_tenant_resource
@@ -234,6 +235,7 @@ class TenantConversationRepository:
         assistant_content: str,
         *,
         create_if_missing: bool = False,
+        manage_transaction: bool = True,
     ) -> tuple[StoredConversationMessage, StoredConversationMessage]:
         """Atomically persist one complete user/assistant turn."""
         self._auth("conversations:write")
@@ -241,8 +243,10 @@ class TenantConversationRepository:
         for content in (user_content, assistant_content):
             if not isinstance(content, str) or not content.strip() or len(content) > MAX_MESSAGE_CHARS:
                 raise ValueError("Message content must contain 1 to 4000 characters.")
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        transaction = self.db if manage_transaction else nullcontext()
+        with transaction:
+            if manage_transaction:
+                self.db.execute("BEGIN IMMEDIATE")
             if create_if_missing:
                 try:
                     self.db.execute(
@@ -292,11 +296,11 @@ class TenantConversationRepository:
             )
         return stored[0], stored[1]
 
-    def delete(self, conversation_id: str) -> None:
+    def delete(self, conversation_id: str, *, manage_transaction: bool = True) -> None:
         self._auth("conversations:delete")
         conversation_id = self._validate_id(conversation_id)
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+
+        def perform_delete() -> None:
             cursor = self.db.execute(
                 """DELETE FROM tenant_professor_conversations
                    WHERE tenant_id=? AND owner_key=? AND conversation_id=?""",
@@ -309,3 +313,10 @@ class TenantConversationRepository:
                    (tenant_id,owner_key,conversation_id) VALUES(?,?,?)""",
                 (self.principal.tenant_id, self.owner_key, conversation_id),
             )
+
+        if manage_transaction:
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                perform_delete()
+        else:
+            perform_delete()

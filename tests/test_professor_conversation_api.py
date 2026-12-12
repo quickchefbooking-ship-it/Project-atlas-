@@ -1,4 +1,6 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -12,6 +14,9 @@ from atlas_engine.professor_reasoning_audit_api import router as audit_router
 from atlas_engine.tenant_conversation_repository import TenantConversationRepository, initialize_tenant_conversation_schema
 from atlas_engine.tenant_reasoning_audit import TenantReasoningAuditRepository, initialize_reasoning_audit_schema
 from atlas_engine.tenant_professor_memory import TenantProfessorMemoryRepository, initialize_tenant_memory_schema
+from atlas_engine.tenant_professor_requests import (
+    TenantProfessorRequestRepository, initialize_professor_request_schema,
+)
 
 
 SCOPES = frozenset({
@@ -51,6 +56,7 @@ def make_client(tmp_path, principal=None, configured=True):
     initialize_tenant_conversation_schema(db)
     initialize_reasoning_audit_schema(db)
     initialize_tenant_memory_schema(db)
+    initialize_professor_request_schema(db)
     db.close()
 
     app = FastAPI()
@@ -216,22 +222,35 @@ def test_request_cannot_supply_assistant_role_or_extra_fields(tmp_path):
     assert response.status_code == 422
 
 
-def test_conversation_delete_removes_message_content(tmp_path):
+def test_conversation_delete_removes_message_and_replayable_answer_content(tmp_path):
     client, db_path = make_client(tmp_path)
-    created = client.post("/professor/conversation", json={"message": "Erase this"})
+    payload = {"message": "Erase this private answer", "idempotency_key": "erase-response-001"}
+    created = client.post("/professor/conversation", json=payload)
+    assert created.status_code == 200
     conversation_id = created.json()["conversation_id"]
+    assert "response" in created.json()
 
     deleted = client.delete(f"/professor/conversations/{conversation_id}")
     assert deleted.status_code == 204
     missing = client.get(f"/professor/conversations/{conversation_id}")
     assert missing.status_code == 404
 
+    replay = client.post("/professor/conversation", json=payload)
+    assert replay.status_code == 410
+    assert "deleted" in replay.json()["detail"].lower()
+
     db = sqlite3.connect(db_path)
     count = db.execute(
         "SELECT COUNT(*) FROM tenant_professor_conversation_messages"
     ).fetchone()[0]
+    saved_response = db.execute(
+        "SELECT response_json FROM tenant_professor_requests WHERE idempotency_key=?",
+        ("erase-response-001",),
+    ).fetchone()[0]
     db.close()
     assert count == 0
+    assert "Erase this private answer" not in saved_response
+    assert "response" not in saved_response
 
 
 
@@ -295,7 +314,7 @@ def test_provider_output_over_storage_limit_is_rejected_without_partial_turn(tmp
 
 
 
-def test_audit_write_failure_warns_turn_may_be_saved_before_retry(tmp_path, monkeypatch):
+def test_audit_write_failure_rolls_back_entire_turn_before_retry(tmp_path, monkeypatch):
     client, db_path = make_client(tmp_path)
 
     def fail_audit(self, **kwargs):
@@ -305,8 +324,9 @@ def test_audit_write_failure_warns_turn_may_be_saved_before_retry(tmp_path, monk
     response = client.post("/professor/conversation", json={"message": "Check audit consistency"})
     assert response.status_code == 503
     detail = response.json()["detail"]
-    assert "turn may already be saved" in detail
-    assert "refresh conversation history before retrying" in detail
+    assert "were not committed" in detail
+    assert "remains pending" in detail
+    assert "reconciliation" in detail
     assert "private audit backend detail" not in detail
 
     db = sqlite3.connect(db_path)
@@ -320,10 +340,10 @@ def test_audit_write_failure_warns_turn_may_be_saved_before_retry(tmp_path, monk
         "SELECT COUNT(*) FROM tenant_professor_reasoning_audit"
     ).fetchone()[0]
     db.close()
-    # The known consistency gap is explicit: the successful turn persists even
-    # though the separate audit append failed. The response must guide refresh.
-    assert conversations == 1
-    assert messages == 2
+    # Conversation messages and the audit record share one transaction:
+    # audit failure rolls back the new conversation and both messages.
+    assert conversations == 0
+    assert messages == 0
     assert audits == 0
 
 def test_provider_receives_professor_policy_context_not_just_raw_history(tmp_path):
@@ -436,3 +456,179 @@ def test_conversation_requires_explicit_professor_chat_scope(tmp_path):
     ).fetchone()[0]
     db.close()
     assert count == 0
+
+
+
+def test_same_idempotency_key_and_payload_replays_saved_response_without_provider_call(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    payload = {"message": "Return exactly once", "idempotency_key": "retry-001"}
+    first = client.post("/professor/conversation", json=payload)
+    assert first.status_code == 200
+    provider_calls = len(client.app.state.test_provider.calls)
+
+    replay = client.post("/professor/conversation", json=payload)
+    assert replay.status_code == 200
+    assert replay.json() == first.json()
+    assert len(client.app.state.test_provider.calls) == provider_calls
+
+
+def test_reusing_idempotency_key_with_changed_payload_returns_conflict(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    first = client.post(
+        "/professor/conversation",
+        json={"message": "Original request", "idempotency_key": "retry-002"},
+    )
+    assert first.status_code == 200
+
+    conflict = client.post(
+        "/professor/conversation",
+        json={"message": "Changed request", "idempotency_key": "retry-002"},
+    )
+    assert conflict.status_code == 409
+    assert "different request" in conflict.json()["detail"]
+
+
+def test_pending_idempotency_key_is_not_reexecuted(tmp_path):
+    client, db_path = make_client(tmp_path)
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    from atlas_engine.tenant_professor_requests import TenantProfessorRequestRepository
+    principal = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+    )
+    requests = TenantProfessorRequestRepository(db, principal)
+    request_hash = requests.canonical_hash(message="Uncertain request", conversation_id=None)
+    requests.reserve(key="retry-003", request_hash=request_hash)
+    db.close()
+
+    before = len(client.app.state.test_provider.calls)
+    response = client.post(
+        "/professor/conversation",
+        json={"message": "Uncertain request", "idempotency_key": "retry-003"},
+    )
+    assert response.status_code == 409
+    assert "already reserved" in response.json()["detail"]
+    assert len(client.app.state.test_provider.calls) == before
+
+
+
+def test_concurrent_same_key_reservations_have_exactly_one_winner(tmp_path):
+    db_path = tmp_path / "concurrent-requests.sqlite"
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    initialize_professor_request_schema(db)
+    db.close()
+
+    principal = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+    )
+    request_hash = TenantProfessorRequestRepository.canonical_hash(
+        message="Concurrent request", conversation_id=None
+    )
+    barrier = Barrier(2)
+
+    def reserve_once():
+        connection = sqlite3.connect(db_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        try:
+            repository = TenantProfessorRequestRepository(connection, principal)
+            barrier.wait(timeout=5)
+            return repository.reserve(
+                key="concurrent-key", request_hash=request_hash
+            )
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        reservations = list(pool.map(lambda _index: reserve_once(), range(2)))
+
+    assert sum(item.created for item in reservations) == 1
+    assert all(item.status == "pending" for item in reservations)
+    assert all(item.request_hash == request_hash for item in reservations)
+
+
+def test_idempotency_keys_are_isolated_by_tenant_and_owner(tmp_path):
+    db_path = tmp_path / "scoped-requests.sqlite"
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    initialize_professor_request_schema(db)
+
+    principals = (
+        RequestPrincipal(
+            "https://issuer.example.test", "alice", "tenant-a", True, SCOPES
+        ),
+        RequestPrincipal(
+            "https://issuer.example.test", "bob", "tenant-a", True, SCOPES
+        ),
+        RequestPrincipal(
+            "https://issuer.example.test", "alice", "tenant-b", True, SCOPES
+        ),
+    )
+    request_hash = TenantProfessorRequestRepository.canonical_hash(
+        message="Same key, separate security scope", conversation_id=None
+    )
+
+    reservations = [
+        TenantProfessorRequestRepository(db, principal).reserve(
+            key="shared-key", request_hash=request_hash
+        )
+        for principal in principals
+    ]
+    assert all(item.created for item in reservations)
+
+    # Each security scope can independently complete its own reservation.
+    for principal in principals:
+        TenantProfessorRequestRepository(db, principal).complete(
+            key="shared-key",
+            request_hash=request_hash,
+            response={"owner": principal.subject, "tenant": principal.tenant_id},
+        )
+
+    db.close()
+    check = sqlite3.connect(db_path)
+    rows = check.execute(
+        "SELECT tenant_id, COUNT(*) FROM tenant_professor_requests GROUP BY tenant_id"
+    ).fetchall()
+    check.close()
+    assert sorted((row[0], row[1]) for row in rows) == [
+        ("tenant-a", 2), ("tenant-b", 1)
+    ]
+
+def test_provider_failure_keeps_reservation_pending_and_prevents_blind_replay(tmp_path):
+    from atlas_engine.openai_compatible_provider import ReasoningProviderError
+
+    class CountingFailingProvider:
+        name = "test-timeout"
+
+        def __init__(self):
+            self.calls = 0
+
+        def respond(self, conversation):
+            self.calls += 1
+            raise ReasoningProviderError("provider timeout")
+
+    client, db_path = make_client(tmp_path)
+    provider = CountingFailingProvider()
+    client.app.state.conversation_service = ConversationService(provider)
+    payload = {
+        "message": "Do not execute this twice after timeout",
+        "idempotency_key": "timeout-recovery-001",
+    }
+
+    first = client.post("/professor/conversation", json=payload)
+    assert first.status_code == 503
+    assert provider.calls == 1
+
+    db = sqlite3.connect(db_path)
+    request = db.execute(
+        """SELECT status, response_json FROM tenant_professor_requests
+           WHERE idempotency_key=?""",
+        ("timeout-recovery-001",),
+    ).fetchone()
+    db.close()
+    assert request == ("pending", None)
+
+    retry = client.post("/professor/conversation", json=payload)
+    assert retry.status_code == 409
+    assert "already reserved" in retry.json()["detail"]
+    assert provider.calls == 1

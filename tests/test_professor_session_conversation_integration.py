@@ -15,6 +15,7 @@ from atlas_engine.session_identity import SQLiteSessionRepository
 from atlas_engine.tenant_conversation_repository import initialize_tenant_conversation_schema
 from atlas_engine.tenant_membership import SQLiteMembershipRegistry
 from atlas_engine.tenant_reasoning_audit import initialize_reasoning_audit_schema
+from atlas_engine.tenant_professor_requests import initialize_professor_request_schema
 from atlas_engine.tenant_professor_memory import initialize_tenant_memory_schema
 
 
@@ -71,6 +72,7 @@ def test_real_browser_session_reaches_tenant_scoped_professor_conversation(tmp_p
     db.row_factory = sqlite3.Row
     initialize_tenant_conversation_schema(db)
     initialize_reasoning_audit_schema(db)
+    initialize_professor_request_schema(db)
     initialize_tenant_memory_schema(db)
     db.close()
 
