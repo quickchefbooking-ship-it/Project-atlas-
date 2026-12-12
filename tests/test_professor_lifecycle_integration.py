@@ -21,6 +21,7 @@ from atlas_engine.tenant_lesson_review import initialize_tenant_lesson_review_sc
 from atlas_engine.tenant_plan_lifecycle import router as plan_lifecycle_router
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, initialize_tenant_plan_schema
 from atlas_engine.tenant_reasoning_audit import initialize_reasoning_audit_schema
+from atlas_engine.tenant_professor_requests import initialize_professor_request_schema
 
 
 ALICE_SCOPES = frozenset({
@@ -67,6 +68,7 @@ def make_lifecycle_client(tmp_path):
     db.row_factory = sqlite3.Row
     initialize_tenant_conversation_schema(db)
     initialize_reasoning_audit_schema(db)
+    initialize_professor_request_schema(db)
     initialize_tenant_evaluation_schema(db)
     initialize_tenant_lesson_review_schema(db)
     initialize_tenant_plan_schema(db)
