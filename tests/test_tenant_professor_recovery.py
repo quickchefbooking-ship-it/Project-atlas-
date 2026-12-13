@@ -5,6 +5,7 @@ import pytest
 from atlas_engine.identity_policy import AuthorizationDenied, RequestPrincipal
 from atlas_engine.tenant_professor_recovery import (
     RecoveryDecisionConflict,
+    RecoveryLedgerIntegrityError,
     RecoveryRequestNotFound,
     TenantProfessorRecoveryRepository,
     initialize_professor_recovery_schema,
@@ -164,4 +165,24 @@ def test_completed_request_cannot_be_reconciled_as_pending(tmp_path):
             key="request-001", decision="abandoned",
             reason="This request is already completed and cannot be abandoned.",
         )
+    db.close()
+
+
+def test_recovery_inspection_detects_hash_chain_tampering(tmp_path):
+    db = _db(tmp_path / "recovery-tamper.sqlite")
+    principal = _principal()
+    _pending(db, principal)
+    repository = TenantProfessorRecoveryRepository(db, principal)
+    repository.decide(
+        key="request-001", decision="outcome_unknown",
+        reason="Provider outcome cannot be independently established.",
+    )
+    db.execute("DROP TRIGGER professor_recovery_no_update")
+    db.execute(
+        "UPDATE tenant_professor_recovery_events SET reason=? WHERE idempotency_key=?",
+        ("A tampered event reason with sufficient length.", "request-001"),
+    )
+    db.commit()
+    with pytest.raises(RecoveryLedgerIntegrityError):
+        repository.inspect(key="request-001")
     db.close()
