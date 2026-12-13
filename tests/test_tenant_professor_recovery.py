@@ -114,6 +114,20 @@ def test_recovery_rejects_invalid_decision_and_missing_reason(tmp_path):
     db.close()
 
 
+
+def test_recovery_rejects_unhashable_decision_values(tmp_path):
+    db = _db(tmp_path / "recovery-unhashable.sqlite")
+    principal = _principal()
+    _pending(db, principal)
+    repository = TenantProfessorRecoveryRepository(db, principal)
+    with pytest.raises(ValueError, match="Unsupported recovery decision"):
+        repository.decide(
+            key="request-001", decision=["abandoned"],
+            reason="An untrusted non-string decision must be rejected safely.",
+        )
+    db.close()
+
+
 def test_recovery_events_are_append_only_at_database_layer(tmp_path):
     db = _db(tmp_path / "recovery-immutable.sqlite")
     principal = _principal()
