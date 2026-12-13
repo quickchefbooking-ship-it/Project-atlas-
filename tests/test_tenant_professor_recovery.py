@@ -60,6 +60,12 @@ def test_recovery_inspection_and_decision_are_tenant_owner_scoped(tmp_path):
     assert after["events"][0]["operator_subject"] == "operator-a"
     assert after["events"][0]["previous_hash"] == "0" * 64
     assert len(after["events"][0]["event_hash"]) == 64
+    assert after["ledger_integrity"] == "verified"
+    with pytest.raises(RecoveryDecisionConflict, match="already been recorded"):
+        recovery.decide(
+            key="request-001", decision="abandoned",
+            reason="A second contradictory decision must be rejected.",
+        )
     db.close()
 
 
