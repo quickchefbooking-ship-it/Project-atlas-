@@ -29,6 +29,10 @@ class RecoveryDecisionConflict(ValueError):
     """The requested recovery decision conflicts with the current request state."""
 
 
+class RecoveryLedgerIntegrityError(RuntimeError):
+    """Stored recovery events do not form a valid, verifiable hash chain."""
+
+
 @dataclass(frozen=True)
 class RecoveryEvent:
     event_id: int
@@ -65,6 +69,10 @@ def initialize_professor_recovery_schema(db: sqlite3.Connection) -> None:
     db.execute("""
     CREATE INDEX IF NOT EXISTS idx_professor_recovery_request
       ON tenant_professor_recovery_events(tenant_id,owner_key,idempotency_key,event_id)
+    """)
+    db.execute("""
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_professor_recovery_single_decision
+      ON tenant_professor_recovery_events(tenant_id,owner_key,idempotency_key)
     """)
     db.execute("""
     CREATE TRIGGER IF NOT EXISTS professor_recovery_no_update
@@ -112,6 +120,25 @@ class TenantProfessorRecoveryRepository:
         )
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
+    def _verify_event_chain(self, *, key: str, request_hash: str, events: list) -> None:
+        previous_hash = _ZERO_HASH
+        for row in events:
+            payload = {
+                "tenant_id": self.principal.tenant_id,
+                "owner_key": self.owner_key,
+                "idempotency_key": key,
+                "request_sha256": request_hash,
+                "decision": row["decision"],
+                "reason": row["reason"],
+                "operator_issuer": row["operator_issuer"],
+                "operator_subject": row["operator_subject"],
+                "previous_hash": previous_hash,
+            }
+            expected_hash = self._event_hash(payload)
+            if row["previous_hash"] != previous_hash or row["event_hash"] != expected_hash:
+                raise RecoveryLedgerIntegrityError("Professor recovery ledger integrity check failed.")
+            previous_hash = row["event_hash"]
+
     def inspect(self, *, key: str) -> dict:
         self._authorize()
         if not isinstance(key, str) or not _KEY_PATTERN.fullmatch(key):
@@ -125,7 +152,11 @@ class TenantProfessorRecoveryRepository:
                ORDER BY event_id""",
             (self.principal.tenant_id, self.owner_key, key),
         ).fetchall()
+        self._verify_event_chain(
+            key=key, request_hash=request["request_sha256"], events=events,
+        )
         return {
+            "ledger_integrity": "verified",
             "idempotency_key": key,
             "request_hash": request["request_sha256"],
             "request_status": request["status"],
@@ -143,19 +174,19 @@ class TenantProfessorRecoveryRepository:
             raise ValueError("Unsupported recovery decision.")
         if not isinstance(reason, str) or not (_REASON_MIN <= len(reason.strip()) <= _REASON_MAX):
             raise ValueError("A reason of 20 to 2000 characters is required.")
-        self._visible_request(key)
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
             request = self._visible_request(key)
             if request["status"] != "pending":
                 raise RecoveryDecisionConflict("Only pending requests can be reconciled.")
-            previous = self.db.execute(
-                """SELECT event_hash FROM tenant_professor_recovery_events
-                   WHERE tenant_id=? AND owner_key=? AND idempotency_key=?
-                   ORDER BY event_id DESC LIMIT 1""",
+            existing = self.db.execute(
+                """SELECT event_id FROM tenant_professor_recovery_events
+                   WHERE tenant_id=? AND owner_key=? AND idempotency_key=? LIMIT 1""",
                 (self.principal.tenant_id, self.owner_key, key),
             ).fetchone()
-            previous_hash = previous["event_hash"] if previous else _ZERO_HASH
+            if existing is not None:
+                raise RecoveryDecisionConflict("A recovery decision has already been recorded.")
+            previous_hash = _ZERO_HASH
             event_payload = {
                 "tenant_id": self.principal.tenant_id,
                 "owner_key": self.owner_key,
@@ -181,6 +212,10 @@ class TenantProfessorRecoveryRepository:
                 """SELECT event_id,created_at FROM tenant_professor_recovery_events
                    WHERE event_id=?""", (cursor.lastrowid,),
             ).fetchone()
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return RecoveryEvent(
             event_id=row["event_id"], idempotency_key=key,
             decision=decision, reason=reason.strip(),
