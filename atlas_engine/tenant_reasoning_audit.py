@@ -103,7 +103,7 @@ class TenantReasoningAuditRepository:
                 raise ValueError("Invalid evidence provenance.")
             safe_evidence.append(safe)
         safe_metadata = {} if metadata is None else metadata
-        allowed_metadata = {"status", "step_count", "critique_accepted", "goal_coverage", "action_boundary", "execution_enabled", "memory_proposal_ids"}
+        allowed_metadata = {"status", "step_count", "critique_accepted", "goal_coverage", "action_boundary", "execution_enabled", "memory_proposal_ids", "correlation_id"}
         if not isinstance(safe_metadata, dict) or set(safe_metadata) - allowed_metadata:
             raise ValueError("Invalid reasoning trace metadata.")
         if safe_metadata.get("status") not in {None, "ready", "held_for_review", "needs_clarification"}:
@@ -119,6 +119,13 @@ class TenantReasoningAuditRepository:
             raise ValueError("Invalid critique status.")
         if safe_metadata.get("execution_enabled", False) is not False:
             raise ValueError("Reasoning trace cannot enable execution.")
+        correlation_id = safe_metadata.get("correlation_id")
+        if correlation_id is not None and (
+            not isinstance(correlation_id, str)
+            or not 1 <= len(correlation_id) <= 128
+            or any(not (char.isalnum() or char in "._:-") for char in correlation_id)
+        ):
+            raise ValueError("Invalid reasoning correlation identifier.")
         memory_ids = safe_metadata.get("memory_proposal_ids", [])
         if (not isinstance(memory_ids, list) or len(memory_ids) > 5
                 or any(not isinstance(value, str) or not value.strip() or len(value) > 128

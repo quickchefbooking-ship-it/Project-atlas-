@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -36,6 +36,8 @@ class ProfessorTurnInput(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
     idempotency_key: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    schema_version: Literal["1"] = "1"
+    correlation_id: Optional[str] = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 def _repository(request: Request, principal: RequestPrincipal):
@@ -68,6 +70,7 @@ def professor_conversation(
     db, repository = _repository(request, principal)
     request_repository = TenantProfessorRequestRepository(db, principal)
     idempotency_key = payload.idempotency_key or uuid.uuid4().hex
+    correlation_id = payload.correlation_id or uuid.uuid4().hex
     request_hash = request_repository.canonical_hash(
         message=payload.message, conversation_id=payload.conversation_id
     )
@@ -153,9 +156,12 @@ def professor_conversation(
                     "action_boundary": reasoning.preparation.frame.action_boundary.value,
                     "execution_enabled": False,
                     "memory_proposal_ids": list(reasoning.memory_proposal_ids),
+                    "correlation_id": correlation_id,
                 },
             )
             response_payload = {
+                "schema_version": payload.schema_version,
+                "correlation_id": correlation_id,
                 "audit_id": audit.audit_id,
                 "conversation_id": conversation_id,
                 "response": response_text,
