@@ -13,9 +13,10 @@ from atlas_engine.tenant_professor_requests import (
 )
 
 SCOPE = "professor:requests:reconcile"
+BASE_SCOPE = "conversations:write"
 
 
-def _principal(subject="operator-a", tenant="tenant-a", scopes=frozenset({SCOPE}), active=True):
+def _principal(subject="operator-a", tenant="tenant-a", scopes=frozenset({SCOPE, BASE_SCOPE}), active=True):
     return RequestPrincipal(
         "https://issuer.example.test", subject, tenant, active, scopes
     )
@@ -48,7 +49,7 @@ def _reserve(path, principal, key="api-request-001"):
 
 def test_recovery_api_requires_privileged_scope(tmp_path):
     client, path = _client(
-        tmp_path, _principal(scopes=frozenset({"professor:chat"}))
+        tmp_path, _principal(scopes=frozenset({"professor:chat", BASE_SCOPE}))
     )
     _reserve(path, _principal())
     response = client.get("/professor/requests/api-request-001/recovery")
