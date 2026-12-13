@@ -10,6 +10,7 @@ from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
 from .tenant_professor_recovery import (
     RecoveryDecisionConflict,
+    RecoveryLedgerIntegrityError,
     RecoveryRequestNotFound,
     TenantProfessorRecoveryRepository,
 )
@@ -45,6 +46,8 @@ def inspect_professor_request_recovery(
         raise HTTPException(status_code=403, detail="Professor request reconciliation denied.") from None
     except RecoveryRequestNotFound:
         raise HTTPException(status_code=404, detail="Request not found.") from None
+    except RecoveryLedgerIntegrityError:
+        raise HTTPException(status_code=500, detail="Professor recovery ledger integrity verification failed.") from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
