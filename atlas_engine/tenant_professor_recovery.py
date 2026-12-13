@@ -170,7 +170,7 @@ class TenantProfessorRecoveryRepository:
         self._authorize()
         if not isinstance(key, str) or not _KEY_PATTERN.fullmatch(key):
             raise ValueError("Invalid idempotency key.")
-        if decision not in _DECISIONS:
+        if not isinstance(decision, str) or decision not in _DECISIONS:
             raise ValueError("Unsupported recovery decision.")
         if not isinstance(reason, str) or not (_REASON_MIN <= len(reason.strip()) <= _REASON_MAX):
             raise ValueError("A reason of 20 to 2000 characters is required.")
