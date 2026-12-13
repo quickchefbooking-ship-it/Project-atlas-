@@ -459,6 +459,50 @@ def test_conversation_requires_explicit_professor_chat_scope(tmp_path):
 
 
 
+
+def test_versioned_correlation_envelope_is_returned_and_audited(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    payload = {
+        "message": "Correlate this department request",
+        "schema_version": "1",
+        "correlation_id": "dept-trading-20261213-001",
+        "idempotency_key": "dept-trading-idem-001",
+    }
+    first = client.post("/professor/conversation", json=payload)
+    assert first.status_code == 200
+    data = first.json()
+    assert data["schema_version"] == "1"
+    assert data["correlation_id"] == "dept-trading-20261213-001"
+    trace = client.get(f"/professor/conversations/{data['conversation_id']}/trace")
+    assert trace.status_code == 200
+    assert trace.json()["reasoning_audit"][0]["metadata"]["correlation_id"] == data["correlation_id"]
+    assert trace.json()["audit_verification"]["valid"] is True
+
+    replay = client.post("/professor/conversation", json=payload)
+    assert replay.status_code == 200
+    assert replay.json() == data
+    assert len(client.app.state.test_provider.calls) == 2
+
+
+def test_correlation_envelope_rejects_unsupported_versions_and_malformed_ids(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    unsupported = client.post(
+        "/professor/conversation",
+        json={"message": "Bad version", "schema_version": "2"},
+    )
+    malformed = client.post(
+        "/professor/conversation",
+        json={"message": "Bad correlation", "correlation_id": "not a safe id"},
+    )
+    injected = client.post(
+        "/professor/conversation",
+        json={"message": "No caller-selected authority", "tenant_id": "tenant-b"},
+    )
+    assert unsupported.status_code == 422
+    assert malformed.status_code == 422
+    assert injected.status_code == 422
+    assert client.app.state.test_provider.calls == []
+
 def test_same_idempotency_key_and_payload_replays_saved_response_without_provider_call(tmp_path):
     client, _db_path = make_client(tmp_path)
     payload = {"message": "Return exactly once", "idempotency_key": "retry-001"}
