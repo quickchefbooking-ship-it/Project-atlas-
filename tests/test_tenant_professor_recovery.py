@@ -15,9 +15,10 @@ from atlas_engine.tenant_professor_requests import (
 )
 
 SCOPE = "professor:requests:reconcile"
+BASE_SCOPE = "conversations:write"
 
 
-def _principal(subject="operator-a", tenant="tenant-a", scopes=frozenset({SCOPE}), active=True):
+def _principal(subject="operator-a", tenant="tenant-a", scopes=frozenset({SCOPE, BASE_SCOPE}), active=True):
     return RequestPrincipal(
         "https://issuer.example.test", subject, tenant, active, scopes
     )
@@ -63,7 +64,7 @@ def test_recovery_inspection_and_decision_are_tenant_owner_scoped(tmp_path):
 
 
 @pytest.mark.parametrize("principal", [
-    _principal(scopes=frozenset({"professor:chat"})),
+    _principal(scopes=frozenset({"professor:chat", BASE_SCOPE})),
     _principal(active=False),
 ])
 def test_recovery_requires_active_membership_and_explicit_privileged_scope(tmp_path, principal):
