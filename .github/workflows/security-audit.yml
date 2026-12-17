@@ -1,0 +1,48 @@
+name: Security audit
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - atlas/professor-owned-trading-research-2026-12-08
+      - atlas/onepro-cross-arm-integration-2026-12-09
+      - atlas/security-scan-baseline-2026-12-09
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install audit tool
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Audit pinned dependencies
+        run: pip-audit --requirement requirements.txt
+
+  static-analysis:
+    name: Python security static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install static analysis tool
+        run: python -m pip install --upgrade pip bandit
+      - name: Fail on high-confidence medium-or-higher findings
+        run: bandit --recursive app.py atlas_engine atlas_media --severity-level medium --confidence-level high
+      - name: Report medium-confidence findings for manual review
+        run: bandit --recursive app.py atlas_engine atlas_media --severity-level medium --confidence-level medium --exit-zero
