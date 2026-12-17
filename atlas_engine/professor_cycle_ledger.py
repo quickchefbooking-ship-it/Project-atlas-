@@ -21,7 +21,7 @@ class CycleLedgerError(ValueError):
 
 
 class CycleLedgerConflict(CycleLedgerError):
-    """A cycle or event identifier has already been used."""
+    """A cycle or event identifier has already been used or changed."""
 
 
 @dataclass(frozen=True)
@@ -81,17 +81,15 @@ class TenantProfessorCycleLedger:
         authorize_tenant_resource(self.principal, self.principal.tenant_id, {scope})
 
     def append(
-        self,
-        *,
-        cycle_id: str,
-        event_key: str,
-        event_type: str,
-        payload: dict[str, Any],
+        self, *, cycle_id: str, event_key: str, event_type: str,
+        payload: dict[str, Any], expected_sequence: int | None = None,
     ) -> CycleEvent:
         self._authorize("cycles:write")
         for value, label in ((cycle_id, "cycle_id"), (event_key, "event_key"), (event_type, "event_type")):
             if not isinstance(value, str) or not _KEY.fullmatch(value):
                 raise CycleLedgerError(f"{label} must be 1-128 safe characters.")
+        if expected_sequence is not None and (type(expected_sequence) is not int or expected_sequence < 0):
+            raise CycleLedgerError("expected_sequence must be a non-negative integer.")
         if not isinstance(payload, dict):
             raise CycleLedgerError("payload must be a JSON object.")
         try:
@@ -118,6 +116,8 @@ class TenantProfessorCycleLedger:
                    WHERE tenant_id=? AND owner_key=? AND cycle_id=?""",
                 (self.principal.tenant_id, self.owner_key, cycle_id),
             ).fetchone()["total"]
+            if expected_sequence is not None and count != expected_sequence:
+                raise CycleLedgerConflict("Cycle history changed; reload before applying this transition.")
             if count >= _MAX_EVENTS:
                 raise CycleLedgerError("Cycle event limit reached.")
             sequence = count + 1
@@ -138,8 +138,8 @@ class TenantProfessorCycleLedger:
         self._authorize("cycles:read")
         if not isinstance(cycle_id, str) or not _KEY.fullmatch(cycle_id):
             raise CycleLedgerError("cycle_id must be 1-128 safe characters.")
-        if type(limit) is not int or not 1 <= limit <= 100:
-            raise CycleLedgerError("limit must be between 1 and 100.")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise CycleLedgerError("limit must be between 1 and 500.")
         rows = self.db.execute(
             """SELECT * FROM tenant_professor_cycle_events
                WHERE tenant_id=? AND owner_key=? AND cycle_id=?

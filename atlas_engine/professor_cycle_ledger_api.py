@@ -1,9 +1,4 @@
-"""Authenticated HTTP boundary for Professor's improvement-cycle ledger.
-
-This first API slice exposes tenant/owner-scoped event append and read only.
-It does not run a cycle, invoke a model, create Git branches, approve code,
-schedule work, merge, deploy, or perform external actions.
-"""
+"""Authenticated HTTP boundary for Professor's improvement-cycle lifecycle."""
 from __future__ import annotations
 
 import sqlite3
@@ -18,6 +13,11 @@ from .professor_cycle_ledger import (
     CycleLedgerConflict,
     CycleLedgerError,
     TenantProfessorCycleLedger,
+)
+from .professor_cycle_lifecycle import (
+    LifecycleTransitionError,
+    apply_transition,
+    replay_cycle,
 )
 
 router = APIRouter()
@@ -59,22 +59,31 @@ def append_improvement_cycle_event(
 ):
     db, ledger = _ledger(request, principal)
     try:
+        # Replay the complete bounded history and validate the next legal stage.
+        # The sequence compare-and-append prevents concurrent stale transitions.
+        history = ledger.list_events(cycle_id=cycle_id, limit=500)
+        if any(item.event_key == payload.event_key for item in history):
+            raise CycleLedgerConflict("event_key has already been used for this cycle.")
+        current = replay_cycle(cycle_id, history)
+        updated = apply_transition(current, payload.event_type, payload.payload)
         event = ledger.append(
             cycle_id=cycle_id,
             event_key=payload.event_key,
             event_type=payload.event_type,
             payload=payload.payload,
+            expected_sequence=len(history),
         )
         return {
             "event": _event_payload(event),
+            "stage": updated.stage.value,
             "execution_enabled": False,
-            "message": "Event recorded in the authenticated tenant's append-only ledger.",
+            "message": "Validated lifecycle transition recorded in the authenticated tenant's append-only ledger.",
         }
     except AuthorizationDenied:
-        raise HTTPException(status_code=403, detail="Improvement-cycle write access denied.") from None
+        raise HTTPException(status_code=403, detail="Improvement-cycle transition access denied.") from None
     except CycleLedgerConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
-    except CycleLedgerError as exc:
+    except (CycleLedgerError, LifecycleTransitionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
         raise HTTPException(status_code=503, detail="Professor improvement-cycle storage is temporarily unavailable.") from None
