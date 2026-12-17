@@ -62,6 +62,8 @@ def append_improvement_cycle_event(
         # Replay the complete bounded history and validate the next legal stage.
         # The sequence compare-and-append prevents concurrent stale transitions.
         history = ledger.list_events(cycle_id=cycle_id, limit=500)
+        if any(item.event_key == payload.event_key for item in history):
+            raise CycleLedgerConflict("event_key has already been used for this cycle.")
         current = replay_cycle(cycle_id, history)
         updated = apply_transition(current, payload.event_type, payload.payload)
         event = ledger.append(
