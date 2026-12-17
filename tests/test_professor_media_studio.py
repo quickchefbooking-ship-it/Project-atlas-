@@ -63,3 +63,18 @@ def test_project_rejects_duplicate_asset_ids():
 def test_render_profile_rejects_unbounded_duration():
     with pytest.raises(MediaStudioError):
         RenderProfile(AspectRatio.VERTICAL_9_16, 601)
+
+
+@pytest.mark.parametrize("filename", ["../outside.mp4", "folder/clip.mp4", r"folder\\clip.mp4", ".", ".."])
+def test_media_asset_rejects_filesystem_paths_as_filenames(filename):
+    with pytest.raises(MediaStudioError, match="filesystem path"):
+        MediaAsset(
+            "unsafe-file", MediaKind.VIDEO, filename, RightsStatus.ORIGINAL
+        )
+
+
+def test_media_asset_accepts_a_plain_filename():
+    item = MediaAsset(
+        "safe-file", MediaKind.VIDEO, "chef-profile.mp4", RightsStatus.ORIGINAL
+    )
+    assert item.filename == "chef-profile.mp4"
