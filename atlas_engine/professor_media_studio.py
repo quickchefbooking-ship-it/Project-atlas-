@@ -58,7 +58,7 @@ class MediaAsset:
             raise MediaStudioError("filename must contain 1-240 characters.")
         if any(ord(char) < 32 for char in self.filename):
             raise MediaStudioError("filename contains control characters.")
-        if self.filename in {".", ".."} or "/" in self.filename or "\\\\" in self.filename:
+        if self.filename in {".", ".."} or "/" in self.filename or chr(92) in self.filename:
             raise MediaStudioError("filename must be a name, not a filesystem path.")
         if self.rights_evidence_ref is not None:
             _bounded(self.rights_evidence_ref, "rights_evidence_ref", 512)
