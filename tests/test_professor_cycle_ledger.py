@@ -53,15 +53,25 @@ def test_database_triggers_reject_update_and_delete():
         db.execute("DELETE FROM tenant_professor_cycle_events")
 
 
-def test_other_tenant_cannot_read_or_write_this_tenant():
+def test_tenant_partitions_prevent_cross_tenant_event_visibility():
     db, owner = repository()
     owner.append(cycle_id="cycle-1", event_key="event-1", event_type="observed", payload={})
-    other = TenantProfessorCycleLedger(db, principal(tenant="tenant-b", subject="owner-b"))
-    with pytest.raises(PermissionError):
-        other.list_events(cycle_id="cycle-1")
-    with pytest.raises(PermissionError):
-        other.append(cycle_id="cycle-1", event_key="event-2", event_type="diagnosed", payload={})
-    assert len(owner.list_events(cycle_id="cycle-1")) == 1
+    other_tenant = TenantProfessorCycleLedger(
+        db, principal(tenant="tenant-b", subject="owner-b")
+    )
+
+    # The tenant is always taken from the verified principal, never from a
+    # caller-supplied tenant argument. A different tenant gets an empty view
+    # and can append only into its own partition.
+    assert other_tenant.list_events(cycle_id="cycle-1") == []
+    other_tenant.append(
+        cycle_id="cycle-1", event_key="event-1", event_type="observed",
+        payload={"tenant": "tenant-b"},
+    )
+    assert [event.payload for event in other_tenant.list_events(cycle_id="cycle-1")] == [
+        {"tenant": "tenant-b"}
+    ]
+    assert [event.payload for event in owner.list_events(cycle_id="cycle-1")] == [{}]
 
 
 def test_owner_scope_prevents_another_user_in_same_tenant_reading_events():
