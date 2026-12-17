@@ -1,0 +1,111 @@
+import sqlite3
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from atlas_engine.http_identity import require_verified_principal
+from atlas_engine.identity_policy import RequestPrincipal
+from atlas_engine.professor_cycle_ledger import initialize_professor_cycle_ledger_schema
+from atlas_engine.professor_cycle_ledger_api import router
+
+
+def principal(subject="owner-a", scopes=frozenset({"cycles:read", "cycles:write"})):
+    return RequestPrincipal(
+        issuer="https://issuer.example.test",
+        subject=subject,
+        tenant_id="tenant-a",
+        membership_active=True,
+        scopes=frozenset(scopes),
+    )
+
+
+def client_for(tmp_path, current=None):
+    path = tmp_path / "cycle-api.sqlite"
+    db = sqlite3.connect(path)
+    initialize_professor_cycle_ledger_schema(db)
+    db.close()
+
+    app = FastAPI()
+    app.state.tenant_data_path = str(path)
+    selected = current or {"principal": principal()}
+    app.dependency_overrides[require_verified_principal] = lambda: selected["principal"]
+    app.include_router(router)
+    return TestClient(app), selected
+
+
+def test_authenticated_owner_can_append_and_read_events(tmp_path):
+    client, _ = client_for(tmp_path)
+    response = client.post(
+        "/professor/improvement-cycles/cycle-1/events",
+        json={
+            "event_key": "event-1",
+            "event_type": "observed",
+            "payload": {"evidence_ref": "approved-bundle-1"},
+        },
+    )
+    assert response.status_code == 201
+    assert response.json()["event"]["sequence"] == 1
+    assert response.json()["execution_enabled"] is False
+
+    history = client.get("/professor/improvement-cycles/cycle-1/events")
+    assert history.status_code == 200
+    assert history.json()["events"][0]["payload"] == {
+        "evidence_ref": "approved-bundle-1"
+    }
+
+
+def test_duplicate_event_key_returns_conflict_without_mutating_history(tmp_path):
+    client, _ = client_for(tmp_path)
+    body = {"event_key": "same", "event_type": "observed", "payload": {}}
+    assert client.post("/professor/improvement-cycles/cycle-1/events", json=body).status_code == 201
+    duplicate = {**body, "event_type": "diagnosed"}
+    assert client.post("/professor/improvement-cycles/cycle-1/events", json=duplicate).status_code == 409
+    history = client.get("/professor/improvement-cycles/cycle-1/events")
+    assert len(history.json()["events"]) == 1
+
+
+def test_missing_write_scope_is_denied(tmp_path):
+    client, current = client_for(tmp_path)
+    current["principal"] = principal(scopes=frozenset({"cycles:read"}))
+    response = client.post(
+        "/professor/improvement-cycles/cycle-1/events",
+        json={"event_key": "event-1", "event_type": "observed", "payload": {}},
+    )
+    assert response.status_code == 403
+
+
+def test_missing_read_scope_is_denied(tmp_path):
+    client, current = client_for(tmp_path)
+    current["principal"] = principal(scopes=frozenset({"cycles:write"}))
+    response = client.get("/professor/improvement-cycles/cycle-1/events")
+    assert response.status_code == 403
+
+
+def test_client_cannot_supply_tenant_identity_or_extra_fields(tmp_path):
+    client, _ = client_for(tmp_path)
+    response = client.post(
+        "/professor/improvement-cycles/cycle-1/events",
+        json={
+            "tenant_id": "tenant-b",
+            "event_key": "event-1",
+            "event_type": "observed",
+            "payload": {},
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_invalid_event_identifier_and_payload_are_rejected(tmp_path):
+    client, _ = client_for(tmp_path)
+    response = client.post(
+        "/professor/improvement-cycles/cycle-1/events",
+        json={"event_key": "not allowed", "event_type": "observed", "payload": {}},
+    )
+    assert response.status_code == 422
+
+
+def test_unconfigured_tenant_storage_fails_closed(tmp_path):
+    client, _ = client_for(tmp_path)
+    client.app.state.tenant_data_path = None
+    response = client.get("/professor/improvement-cycles/cycle-1/events")
+    assert response.status_code == 503
