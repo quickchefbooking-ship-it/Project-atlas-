@@ -24,7 +24,6 @@ def client_for(tmp_path, current=None):
     db = sqlite3.connect(path)
     initialize_professor_cycle_ledger_schema(db)
     db.close()
-
     app = FastAPI()
     app.state.tenant_data_path = str(path)
     selected = current or {"principal": principal()}
@@ -33,44 +32,45 @@ def client_for(tmp_path, current=None):
     return TestClient(app), selected
 
 
-def test_authenticated_owner_can_append_and_read_events(tmp_path):
-    client, _ = client_for(tmp_path)
-    response = client.post(
+def post(client, key, event_type, payload):
+    return client.post(
         "/professor/improvement-cycles/cycle-1/events",
-        json={
-            "event_key": "event-1",
-            "event_type": "observed",
-            "payload": {"evidence_ref": "approved-bundle-1"},
-        },
+        json={"event_key": key, "event_type": event_type, "payload": payload},
     )
+
+
+def test_authenticated_owner_can_append_and_read_valid_lifecycle_transition(tmp_path):
+    client, _ = client_for(tmp_path)
+    response = post(client, "event-1", "evidence_attached", {"evidence_ref": "approved-bundle-1"})
     assert response.status_code == 201
     assert response.json()["event"]["sequence"] == 1
+    assert response.json()["stage"] == "diagnose"
     assert response.json()["execution_enabled"] is False
-
     history = client.get("/professor/improvement-cycles/cycle-1/events")
     assert history.status_code == 200
-    assert history.json()["events"][0]["payload"] == {
-        "evidence_ref": "approved-bundle-1"
-    }
+    assert history.json()["events"][0]["payload"] == {"evidence_ref": "approved-bundle-1"}
 
 
 def test_duplicate_event_key_returns_conflict_without_mutating_history(tmp_path):
     client, _ = client_for(tmp_path)
-    body = {"event_key": "same", "event_type": "observed", "payload": {}}
-    assert client.post("/professor/improvement-cycles/cycle-1/events", json=body).status_code == 201
-    duplicate = {**body, "event_type": "diagnosed"}
-    assert client.post("/professor/improvement-cycles/cycle-1/events", json=duplicate).status_code == 409
+    body = {"evidence_ref": "evidence-1"}
+    assert post(client, "same", "evidence_attached", body).status_code == 201
+    assert post(client, "same", "evidence_attached", body).status_code == 409
     history = client.get("/professor/improvement-cycles/cycle-1/events")
     assert len(history.json()["events"]) == 1
+
+
+def test_out_of_order_lifecycle_transition_is_rejected(tmp_path):
+    client, _ = client_for(tmp_path)
+    response = post(client, "event-1", "proposal_recorded", {"proposal_ref": "proposal-1"})
+    assert response.status_code == 422
+    assert client.get("/professor/improvement-cycles/cycle-1/events").json()["events"] == []
 
 
 def test_missing_write_scope_is_denied(tmp_path):
     client, current = client_for(tmp_path)
     current["principal"] = principal(scopes=frozenset({"cycles:read"}))
-    response = client.post(
-        "/professor/improvement-cycles/cycle-1/events",
-        json={"event_key": "event-1", "event_type": "observed", "payload": {}},
-    )
+    response = post(client, "event-1", "evidence_attached", {"evidence_ref": "e1"})
     assert response.status_code == 403
 
 
@@ -88,20 +88,17 @@ def test_client_cannot_supply_tenant_identity_or_extra_fields(tmp_path):
         json={
             "tenant_id": "tenant-b",
             "event_key": "event-1",
-            "event_type": "observed",
-            "payload": {},
+            "event_type": "evidence_attached",
+            "payload": {"evidence_ref": "e1"},
         },
     )
     assert response.status_code == 422
 
 
-def test_invalid_event_identifier_and_payload_are_rejected(tmp_path):
+def test_unknown_event_type_and_invalid_identifier_are_rejected(tmp_path):
     client, _ = client_for(tmp_path)
-    response = client.post(
-        "/professor/improvement-cycles/cycle-1/events",
-        json={"event_key": "not allowed", "event_type": "observed", "payload": {}},
-    )
-    assert response.status_code == 422
+    assert post(client, "event-1", "arbitrary_admin_approved", {}).status_code == 422
+    assert post(client, "not allowed", "evidence_attached", {"evidence_ref": "e1"}).status_code == 422
 
 
 def test_unconfigured_tenant_storage_fails_closed(tmp_path):
