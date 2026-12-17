@@ -676,3 +676,75 @@ def test_provider_failure_keeps_reservation_pending_and_prevents_blind_replay(tm
     assert retry.status_code == 409
     assert "already reserved" in retry.json()["detail"]
     assert provider.calls == 1
+
+
+
+def test_conversation_recall_excludes_pending_rejected_and_other_owner_memory(tmp_path):
+    owner = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True,
+        SCOPES | frozenset({"memory:read", "memory:propose", "memory:approve"}),
+    )
+    client, db_path = make_client(tmp_path, principal=owner)
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+
+    own = TenantProfessorMemoryRepository(db, owner)
+    own.propose(
+        "approved-own", category="project", title="Atlas recall boundary",
+        content="The approved project marker is amber-orchid-47.",
+    )
+    own.decide("approved-own", decision="approved")
+    own.propose(
+        "pending-own", category="project", title="Pending marker",
+        content="The pending marker is cobalt-fern-83.",
+    )
+    own.propose(
+        "rejected-own", category="project", title="Rejected marker",
+        content="The rejected marker is silver-maple-29.",
+    )
+    own.decide("rejected-own", decision="rejected")
+
+    other_owner = RequestPrincipal(
+        "https://issuer.example.test", "bob", "tenant-a", True,
+        SCOPES | frozenset({"memory:propose", "memory:approve"}),
+    )
+    other_tenant = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-b", True,
+        SCOPES | frozenset({"memory:propose", "memory:approve"}),
+    )
+    for principal, proposal_id, marker in (
+        (other_owner, "other-owner", "private-owner-marker-62"),
+        (other_tenant, "other-tenant", "private-tenant-marker-91"),
+    ):
+        repository = TenantProfessorMemoryRepository(db, principal)
+        repository.propose(
+            proposal_id, category="project", title="Private marker",
+            content=f"This private marker is {marker}.",
+        )
+        repository.decide(proposal_id, decision="approved")
+    db.close()
+
+    response = client.post(
+        "/professor/conversation",
+        json={"message": "Please recall the project marker"},
+    )
+    assert response.status_code == 200
+    assert response.json()["memory_references"] == ["approved-own"]
+
+    provider_context = client.app.state.test_provider.seen.messages[0].content
+    assert "amber-orchid-47" in provider_context
+    for forbidden in (
+        "cobalt-fern-83",
+        "silver-maple-29",
+        "private-owner-marker-62",
+        "private-tenant-marker-91",
+    ):
+        assert forbidden not in provider_context
+
+    trace = client.get(
+        f"/professor/conversations/{response.json()['conversation_id']}/trace"
+    )
+    assert trace.status_code == 200
+    metadata = trace.json()["reasoning_audit"][0]["metadata"]
+    assert metadata["memory_proposal_ids"] == ["approved-own"]
+    assert trace.json()["audit_verification"]["valid"] is True
