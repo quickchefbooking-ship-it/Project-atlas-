@@ -138,8 +138,8 @@ class TenantProfessorCycleLedger:
         self._authorize("cycles:read")
         if not isinstance(cycle_id, str) or not _KEY.fullmatch(cycle_id):
             raise CycleLedgerError("cycle_id must be 1-128 safe characters.")
-        if type(limit) is not int or not 1 <= limit <= 100:
-            raise CycleLedgerError("limit must be between 1 and 100.")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise CycleLedgerError("limit must be between 1 and 500.")
         rows = self.db.execute(
             """SELECT * FROM tenant_professor_cycle_events
                WHERE tenant_id=? AND owner_key=? AND cycle_id=?
