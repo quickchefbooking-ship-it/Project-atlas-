@@ -1,10 +1,23 @@
+import importlib.util
+import sys
+from pathlib import Path
+
 import pytest
 
-from atlas_engine.crypto_com_readonly import (
-    CryptoComAccessDenied,
-    CryptoComOperation,
-    CryptoComReadOnlyAdapter,
-)
+# Load this standard-library-only boundary module directly. Importing the
+# atlas_engine package currently triggers unrelated eager imports and a
+# pre-existing executor circular import, which this focused suite should not
+# need to load.
+MODULE_PATH = Path(__file__).resolve().parents[1] / "atlas_engine" / "crypto_com_readonly.py"
+SPEC = importlib.util.spec_from_file_location("crypto_com_readonly_under_test", MODULE_PATH)
+assert SPEC is not None and SPEC.loader is not None
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+
+CryptoComAccessDenied = MODULE.CryptoComAccessDenied
+CryptoComOperation = MODULE.CryptoComOperation
+CryptoComReadOnlyAdapter = MODULE.CryptoComReadOnlyAdapter
 
 
 class FakeRunner:
