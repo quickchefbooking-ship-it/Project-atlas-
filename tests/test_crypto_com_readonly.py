@@ -20,10 +20,13 @@ CryptoComOperation = MODULE.CryptoComOperation
 CryptoComReadOnlyAdapter = MODULE.CryptoComReadOnlyAdapter
 
 
+_UNSET = object()
+
+
 class FakeRunner:
-    def __init__(self, result=None):
+    def __init__(self, result=_UNSET):
         self.calls = []
-        self.result = result or {"ok": True, "data": {"balances": []}}
+        self.result = {"ok": True, "data": {"balances": []}} if result is _UNSET else result
 
     def run_read_only(self, operation, argument=None):
         self.calls.append((operation, argument))
