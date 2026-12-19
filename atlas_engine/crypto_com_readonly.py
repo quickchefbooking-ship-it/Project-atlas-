@@ -43,6 +43,8 @@ class CryptoComReadOnlyAdapter:
     _symbol_pattern = re.compile(r"^[A-Z0-9]{2,15}$")
 
     def __init__(self, runner: ReadOnlySkillRunner, *, enabled: bool = False) -> None:
+        if type(enabled) is not bool:
+            raise TypeError("Crypto.com adapter enabled flag must be a boolean")
         self._runner = runner
         self._enabled = enabled
 
@@ -51,7 +53,12 @@ class CryptoComReadOnlyAdapter:
     ) -> CryptoComObservation:
         if not self._enabled:
             raise CryptoComAccessDenied("Crypto.com read-only adapter is disabled")
-        result = self._runner.run_read_only(operation, argument)
+        try:
+            result = self._runner.run_read_only(operation, argument)
+        except Exception:
+            # Do not propagate upstream process errors that may contain
+            # environment details or credential material.
+            raise RuntimeError("Crypto.com read-only operation failed") from None
         if not isinstance(result, dict) or result.get("ok") is not True:
             raise RuntimeError("Crypto.com read-only operation failed")
         data = result.get("data")
