@@ -25,13 +25,39 @@ def test_adapter_is_disabled_by_default():
     assert runner.calls == []
 
 
-def test_balance_scope_maps_only_to_readonly_operations():
+def test_operation_enum_is_a_closed_read_only_allowlist():
+    assert {operation.value for operation in CryptoComOperation} == {
+        "balances_fiat",
+        "balances_crypto",
+        "balances_all",
+        "token_balance",
+        "coin_search",
+    }
+
+
+@pytest.mark.parametrize(
+    ("scope", "expected"),
+    [
+        ("fiat", CryptoComOperation.BALANCES_FIAT),
+        ("crypto", CryptoComOperation.BALANCES_CRYPTO),
+        ("all", CryptoComOperation.BALANCES_ALL),
+    ],
+)
+def test_balance_scope_maps_only_to_readonly_operations(scope, expected):
     runner = FakeRunner()
     adapter = CryptoComReadOnlyAdapter(runner, enabled=True)
-    observation = adapter.balances("crypto")
+    observation = adapter.balances(scope)
     assert observation.provider == "crypto_com"
-    assert observation.operation == "balances_crypto"
-    assert runner.calls == [(CryptoComOperation.BALANCES_CRYPTO, None)]
+    assert observation.operation == expected.value
+    assert runner.calls == [(expected, None)]
+
+
+def test_invalid_balance_scope_never_calls_runner():
+    runner = FakeRunner()
+    adapter = CryptoComReadOnlyAdapter(runner, enabled=True)
+    with pytest.raises(CryptoComAccessDenied):
+        adapter.balances("withdraw")
+    assert runner.calls == []
 
 
 def test_token_symbol_is_normalized_and_validated():
@@ -39,32 +65,33 @@ def test_token_symbol_is_normalized_and_validated():
     adapter = CryptoComReadOnlyAdapter(runner, enabled=True)
     adapter.token_balance("btc")
     assert runner.calls == [(CryptoComOperation.TOKEN_BALANCE, "BTC")]
-    with pytest.raises(ValueError):
-        adapter.token_balance("BTC; rm -rf /")
+    for invalid in ("BTC; rm -rf /", "", "B" * 16):
+        with pytest.raises(ValueError):
+            adapter.token_balance(invalid)
+    assert len(runner.calls) == 1
 
 
 def test_coin_search_rejects_empty_and_oversized_input():
-    adapter = CryptoComReadOnlyAdapter(FakeRunner(), enabled=True)
+    runner = FakeRunner()
+    adapter = CryptoComReadOnlyAdapter(runner, enabled=True)
     with pytest.raises(ValueError):
         adapter.search_coins(" ")
     with pytest.raises(ValueError):
         adapter.search_coins("x" * 101)
+    assert runner.calls == []
 
 
 @pytest.mark.parametrize("method", ["execute", "withdraw", "transfer", "revoke_key"])
-def test_all_mutating_operations_are_denied(method):
-    adapter = CryptoComReadOnlyAdapter(FakeRunner(), enabled=True)
+def test_all_mutating_operations_are_denied_without_calling_runner(method):
+    runner = FakeRunner()
+    adapter = CryptoComReadOnlyAdapter(runner, enabled=True)
     with pytest.raises(CryptoComAccessDenied):
         getattr(adapter, method)()
+    assert runner.calls == []
 
 
-def test_invalid_runner_response_fails_closed():
-    adapter = CryptoComReadOnlyAdapter(FakeRunner({"ok": False, "data": {}}), enabled=True)
-    with pytest.raises(RuntimeError):
-        adapter.balances()
-
-
-def test_malformed_payload_fails_closed():
-    adapter = CryptoComReadOnlyAdapter(FakeRunner({"ok": True, "data": []}), enabled=True)
+@pytest.mark.parametrize("result", [{"ok": False, "data": {}}, {"ok": True, "data": []}, None])
+def test_invalid_runner_responses_fail_closed(result):
+    adapter = CryptoComReadOnlyAdapter(FakeRunner(result), enabled=True)
     with pytest.raises(RuntimeError):
         adapter.balances()
