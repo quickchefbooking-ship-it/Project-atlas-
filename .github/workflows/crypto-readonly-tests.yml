@@ -29,6 +29,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test runner
-        run: python -m pip install --disable-pip-version-check pytest
+        run: python -m pip install --disable-pip-version-check pytest pydantic
       - name: Run Crypto.com read-only boundary tests
         run: python -m pytest -q tests/test_crypto_com_readonly.py
