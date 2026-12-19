@@ -38,6 +38,11 @@ def test_adapter_is_disabled_by_default():
     assert runner.calls == []
 
 
+def test_enabled_flag_requires_an_explicit_boolean():
+    with pytest.raises(TypeError):
+        CryptoComReadOnlyAdapter(FakeRunner(), enabled="false")
+
+
 def test_operation_enum_is_a_closed_read_only_allowlist():
     assert {operation.value for operation in CryptoComOperation} == {
         "balances_fiat",
@@ -108,3 +113,14 @@ def test_invalid_runner_responses_fail_closed(result):
     adapter = CryptoComReadOnlyAdapter(FakeRunner(result), enabled=True)
     with pytest.raises(RuntimeError):
         adapter.balances()
+
+
+def test_runner_exception_is_sanitized():
+    class LeakyRunner:
+        def run_read_only(self, operation, argument=None):
+            raise RuntimeError("failed with CDC_API_SECRET=do-not-leak")
+
+    adapter = CryptoComReadOnlyAdapter(LeakyRunner(), enabled=True)
+    with pytest.raises(RuntimeError) as exc:
+        adapter.balances()
+    assert "do-not-leak" not in str(exc.value)
