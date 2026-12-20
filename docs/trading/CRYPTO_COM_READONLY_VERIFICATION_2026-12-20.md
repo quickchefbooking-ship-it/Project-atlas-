@@ -19,7 +19,7 @@ The source review identified the approved balance and coin-search command paths 
 
 ## Verified implementation and CI evidence
 
-At commit `1f29f49eb949d93424ee28c300fae968fbda1b8f`:
+At commit `1f29f49eb949d93424ee28c300fae968fbda1b8f` (boundary-only test milestone):
 - The adapter is disabled by default.
 - The public operation enum is a closed five-operation allowlist.
 - Unsupported balance scopes and malformed symbols/search inputs are rejected.
