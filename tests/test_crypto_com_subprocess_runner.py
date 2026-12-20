@@ -1,7 +1,5 @@
 import hashlib
 import importlib.util
-import json
-import os
 import sys
 from pathlib import Path
 
@@ -12,6 +10,7 @@ BOUNDARY_PATH = ROOT / "atlas_engine" / "crypto_com_readonly.py"
 spec = importlib.util.spec_from_file_location("crypto_com_readonly_under_test", BOUNDARY_PATH)
 boundary = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = boundary
+sys.modules["crypto_com_readonly"] = boundary
 spec.loader.exec_module(boundary)
 
 RUNNER_PATH = ROOT / "atlas_engine" / "crypto_com_subprocess_runner.py"
@@ -50,7 +49,7 @@ def build_runner(tmp_path, script_body=None, *, timeout=2.0):
     fake = tmp_path / "fake_tsx.py"
     fake.write_text(
         "#!" + sys.executable + "\n" +
-        "import json, os, sys, time\n" +
+        "import json, os, sys\n" +
         (script_body or "print(json.dumps({'ok': True, 'data': {'argv': sys.argv[1:], 'has_key': bool(os.getenv('CDC_API_KEY'))}}))\n"),
         encoding="utf-8",
     )
@@ -68,7 +67,7 @@ def build_runner(tmp_path, script_body=None, *, timeout=2.0):
 
 
 def test_runner_maps_only_fixed_balance_command(tmp_path):
-    runner, secrets, root, fake, _ = build_runner(tmp_path)
+    runner, secrets, root, _, _ = build_runner(tmp_path)
     result = runner.run_read_only(CryptoComOperation.BALANCES_FIAT)
     assert result["ok"] is True
     assert result["data"]["argv"] == [str(root / "scripts" / "account.ts"), "balances", "fiat"]
@@ -81,13 +80,9 @@ def test_coin_search_json_is_built_internally_and_shell_metacharacters_stay_data
     result = runner.run_read_only(CryptoComOperation.COIN_SEARCH, "BTC; echo unsafe")
     argv = result["data"]["argv"]
     assert argv[:3] == [str(root / "scripts" / "coins.ts"), "search"]
-    payload = json.loads(argv[3])
-    assert payload == {
-        "keyword": "BTC; echo unsafe",
-        "sort_by": "rank",
-        "sort_direction": "asc",
-        "native_currency": "USD",
-        "page_size": 10,
+    assert json.loads(argv[3]) == {
+        "keyword": "BTC; echo unsafe", "sort_by": "rank",
+        "sort_direction": "asc", "native_currency": "USD", "page_size": 10,
     }
 
 
@@ -104,22 +99,18 @@ def test_invalid_or_unrecognised_operation_never_reads_secrets_or_spawns(tmp_pat
 
 
 def test_upstream_hash_mismatch_fails_configuration(tmp_path):
-    runner, secrets, root, fake, hashes = build_runner(tmp_path)
+    _, secrets, root, fake, hashes = build_runner(tmp_path)
     hashes["scripts/account.ts"] = "0" * 64
     with pytest.raises(runner_module.CryptoComRunnerConfigurationError):
-        CryptoComSubprocessRunner(
-            skill_root=root, tsx_executable=fake, secret_store=secrets,
-            upstream_commit=PINNED, file_sha256=hashes,
-        )
+        CryptoComSubprocessRunner(skill_root=root, tsx_executable=fake, secret_store=secrets,
+                                  upstream_commit=PINNED, file_sha256=hashes)
 
 
 def test_unreviewed_upstream_commit_fails_configuration(tmp_path):
     _, secrets, root, fake, hashes = build_runner(tmp_path)
     with pytest.raises(runner_module.CryptoComRunnerConfigurationError):
-        CryptoComSubprocessRunner(
-            skill_root=root, tsx_executable=fake, secret_store=secrets,
-            upstream_commit="main", file_sha256=hashes,
-        )
+        CryptoComSubprocessRunner(skill_root=root, tsx_executable=fake, secret_store=secrets,
+                                  upstream_commit="main", file_sha256=hashes)
 
 
 def test_nonzero_exit_does_not_expose_stderr_or_credentials(tmp_path):
