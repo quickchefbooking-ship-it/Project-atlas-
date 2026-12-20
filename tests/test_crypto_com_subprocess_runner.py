@@ -79,7 +79,7 @@ def test_coin_search_json_is_built_internally_and_shell_metacharacters_stay_data
     runner, _, root, _, _ = build_runner(tmp_path)
     result = runner.run_read_only(CryptoComOperation.COIN_SEARCH, "BTC; echo unsafe")
     argv = result["data"]["argv"]
-    assert argv[:3] == [str(root / "scripts" / "coins.ts"), "search"]
+    assert argv[:2] == [str(root / "scripts" / "coins.ts"), "search"]
     assert json.loads(argv[3]) == {
         "keyword": "BTC; echo unsafe", "sort_by": "rank",
         "sort_direction": "asc", "native_currency": "USD", "page_size": 10,
