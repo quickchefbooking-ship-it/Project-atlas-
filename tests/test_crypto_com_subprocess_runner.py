@@ -138,3 +138,12 @@ def test_adapter_boundary_can_use_concrete_runner_but_remains_disabled(tmp_path)
     adapter = boundary.CryptoComReadOnlyAdapter(runner)
     with pytest.raises(CryptoComAccessDenied):
         adapter.balances()
+
+def test_stdout_containing_secret_is_rejected(tmp_path):
+    runner, _, _, _, _ = build_runner(
+        tmp_path,
+        "import json, os\nprint(json.dumps({'ok': True, 'data': {'leak': os.getenv('CDC_API_SECRET')}}))\n",
+    )
+    with pytest.raises(CryptoComRunnerError, match="credential material"):
+        runner.run_read_only(CryptoComOperation.BALANCES_ALL)
+
