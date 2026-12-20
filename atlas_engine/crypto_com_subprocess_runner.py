@@ -171,8 +171,14 @@ class CryptoComSubprocessRunner:
             raw = stdout_file.read(self._max_out + 1)
 
         try:
-            result = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            decoded = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise CryptoComRunnerError("Crypto.com returned invalid JSON") from None
+        if api_key in decoded or api_secret in decoded:
+            raise CryptoComRunnerError("Crypto.com response contained credential material")
+        try:
+            result = json.loads(decoded)
+        except json.JSONDecodeError:
             raise CryptoComRunnerError("Crypto.com returned invalid JSON") from None
         if not isinstance(result, dict) or result.get("ok") is not True or not isinstance(result.get("data"), dict):
             raise CryptoComRunnerError("Crypto.com returned an invalid response envelope")
