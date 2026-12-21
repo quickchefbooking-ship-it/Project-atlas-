@@ -30,7 +30,7 @@ that the same pair is available for the user's Crypto.com App account.
 
 - No API key or secret is requested or stored.
 - HTTPS only, bounded request timeout and response size.
-- Instrument must be explicitly returned as `CCY_PAIR (spot currency pair)` and marked tradable.
+- Instrument must be explicitly returned as `CCY_PAIR`, classified as `DIGITAL_CURRENCIES`, and marked tradable.
 - Perpetual, futures, unknown and non-tradable instruments are rejected.
 - Only a bounded timeframe allow-list and maximum 500 candles are accepted.
 - Candle OHLCV values are validated for finite positive prices, valid high/low
