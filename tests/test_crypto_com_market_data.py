@@ -35,7 +35,7 @@ def install_responses(monkeypatch, responses, captured):
             raise AssertionError("Unexpected extra HTTP request")
         return FakeResponse(responses.pop(0))
 
-    monkeypatch.setattr(module, "urlopen", fake_urlopen)
+    monkeypatch.setattr(module, "_open_request", lambda request, timeout_seconds: fake_urlopen(request, timeout_seconds))
 
 
 def instrument_response():
@@ -152,4 +152,12 @@ def test_provider_requires_https_and_bounded_timeout():
     with pytest.raises(ValueError):
         CryptoComExchangePublicMarketData(base_url="http://example.com")
     with pytest.raises(ValueError):
+        CryptoComExchangePublicMarketData(base_url="https://evil.example/exchange/v1")
+    with pytest.raises(ValueError):
         CryptoComExchangePublicMarketData(timeout_seconds=100)
+
+
+def test_redirect_handler_refuses_all_redirect_targets():
+    from atlas_trading.crypto_com_exchange_market_data import _RejectRedirects
+    handler = _RejectRedirects()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://evil.example/") is None
