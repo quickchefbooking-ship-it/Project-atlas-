@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from .capability_registry import CapabilityDefinition, CapabilityRegistry
+from .plan_contract import PlanStep, thaw_json
 from .executor import safe_execute_local
 from .evidence_engine import build_evidence_bundle
 from .evidence_evaluation import evaluate_evidence_bundle
@@ -107,6 +108,25 @@ class CapabilityRuntime:
                 raise CapabilityExecutionError("Capability requires an unsupported input mapping.")
             payload[field] = min(3, field_schema.get("maximum", 3))
         return payload
+
+    def input_for_step(
+        self, step: PlanStep, version: str, *,
+        dependency_outputs: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Resolve explicit schema-validated parameters or the legacy safe mapper."""
+        if not isinstance(step, PlanStep):
+            raise TypeError("A validated PlanStep is required.")
+        definition = self.registry.get(step.capability, version)
+        if definition is None:
+            raise CapabilityExecutionError("Capability is not installed.")
+        if step.input_parameters:
+            payload = thaw_json(step.input_parameters)
+            definition.validate_input(payload)
+            return payload
+        return self.input_for_objective(
+            step.capability, version, step.objective,
+            dependency_outputs=dependency_outputs,
+        )
 
     def execute(
         self, capability: str, version: str, payload: dict[str, Any], *,
