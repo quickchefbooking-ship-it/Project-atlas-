@@ -172,6 +172,7 @@ app.state.tenant_capability_runtime = build_default_capability_runtime()
 app.state.tenant_capability_registry = app.state.tenant_capability_runtime.registry
 app.state.oidc_login_initiator = None
 app.state.oidc_browser_login_service = None
+app.state.oidc_browser_login_configuration_error = False
 app.state.atlas_session_identity_service = None
 app.state.atlas_trusted_origins = frozenset()
 app.include_router(oidc_browser_router)
