@@ -6,6 +6,8 @@ on:
       - "atlas_engine/identity_policy.py"
       - "atlas_engine/professor_owner_approval.py"
       - "tests/test_professor_owner_approval.py"
+      - "atlas_engine/professor_approval_ledger.py"
+      - "tests/test_professor_approval_ledger.py"
       - ".github/workflows/professor-owner-approval-tests.yml"
   push:
     branches:
@@ -33,4 +35,4 @@ jobs:
       - name: Install test runner
         run: python -m pip install --disable-pip-version-check pytest
       - name: Run owner approval reference tests
-        run: python -m pytest -q tests/test_professor_owner_approval.py
+        run: python -m pytest -q tests/test_professor_owner_approval.py tests/test_professor_approval_ledger.py
