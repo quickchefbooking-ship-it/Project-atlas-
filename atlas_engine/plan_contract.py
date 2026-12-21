@@ -118,11 +118,11 @@ class PlanStep:
                 thaw_json(self.input_parameters), ensure_ascii=False,
                 sort_keys=True, separators=(",", ":"), allow_nan=False,
             )
-            if len(encoded_parameters.encode("utf-8")) > MAX_STEP_INPUT_BYTES:
-                raise PlanValidationError("input_parameters exceed the maximum permitted size.")
-            detached_parameters = json.loads(encoded_parameters)
         except (TypeError, ValueError, RecursionError):
             raise PlanValidationError("input_parameters must contain only finite JSON-compatible values.") from None
+        if len(encoded_parameters.encode("utf-8")) > MAX_STEP_INPUT_BYTES:
+            raise PlanValidationError("input_parameters exceed the maximum permitted size.")
+        detached_parameters = json.loads(encoded_parameters)
         object.__setattr__(self, "input_parameters", freeze_json(detached_parameters))
 
 
