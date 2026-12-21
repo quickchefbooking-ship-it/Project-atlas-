@@ -67,11 +67,18 @@ def preview_next_dispatch(
     if isinstance(resource_budget, bool) or not isinstance(resource_budget, int) or not 1 <= resource_budget <= 100:
         raise ValueError("resource_budget must be between 1 and 100.")
 
+    for values, label in (
+        (completed_step_ids, "completed_step_ids"),
+        (failed_step_ids, "failed_step_ids"),
+    ):
+        if not isinstance(values, (set, frozenset, tuple, list)):
+            raise ValueError(f"{label} must be a collection of step identifiers.")
+        if any(not isinstance(item, str) or not item for item in values):
+            raise ValueError(f"{label} must contain non-empty strings.")
+
     known = {step.step_id for step in plan.steps}
     completed = set(completed_step_ids)
     failed = set(failed_step_ids)
-    if any(not isinstance(item, str) or not item for item in completed | failed):
-        raise ValueError("Step outcome identifiers must be non-empty strings.")
     if completed - known or failed - known:
         raise ValueError("Step outcomes contain an identifier outside this plan.")
     if completed & failed:
