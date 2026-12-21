@@ -20,6 +20,12 @@ Official references:
 - https://exchange-developer.crypto.com/exchange/v1/docs/api/rest/public-get-candlestick
 - https://exchange-developer.crypto.com/exchange/v1/docs/api/rest-single-page/
 
+Live instrument metadata was checked on 21 December 2026. The Exchange catalog
+returns spot currency pairs with `inst_type: CCY_PAIR` (not `SPOT`); for example,
+`BTC_USD` and `BTC_USDT` are listed as tradable `CCY_PAIR` instruments. This
+metadata classification is specific to the Exchange API and does not confirm
+that the same pair is available for the user's Crypto.com App account.
+
 ## Adapter controls
 
 - No API key or secret is requested or stored.
@@ -42,7 +48,7 @@ Official references:
 3. Compare the returned series with an independent source for a sample period.
 4. Persist provenance: source, instrument, interval, requested time window,
    fetch time, and any missing candle gaps.
-5. Build the paper-trading simulator on top of completed, normalized candles.
+5. Connect the completed-candle feed to the paper-trading simulator.
 
 The Crypto.com Exchange public feed is a market-data source for research; it
 must not be represented as the Crypto.com App's own private account API.
