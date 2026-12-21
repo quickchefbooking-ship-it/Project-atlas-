@@ -5,7 +5,7 @@ from atlas_engine.capability_runtime import build_default_capability_runtime
 from atlas_engine.orchestration_coordinator import StepReadiness, preview_plan
 from atlas_trading.paper_backtest import BacktestResult
 from atlas_engine.plan_contract import PlanStep, ProfessorPlan, RiskClass
-from atlas_engine.research import Candle
+from atlas_trading.research import Candle
 
 
 def plan_with_step(step):
