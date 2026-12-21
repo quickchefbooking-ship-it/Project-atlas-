@@ -140,3 +140,14 @@ def test_non_runnable_plan_states_are_rejected():
     ], state=PlanState.APPROVED)
     with pytest.raises(ValueError, match="READY or RUNNING"):
         preview_next_dispatch(plan, CapabilityRegistry([_capability()]))
+
+
+def test_outcome_collections_reject_strings_and_non_string_identifiers():
+    plan = _plan([
+        PlanStep("lookup", "research.lookup", "Lookup", RiskClass.READ_ONLY),
+    ])
+    registry = CapabilityRegistry([_capability()])
+    with pytest.raises(ValueError, match="collection"):
+        preview_next_dispatch(plan, registry, completed_step_ids="lookup")
+    with pytest.raises(ValueError, match="non-empty strings"):
+        preview_next_dispatch(plan, registry, failed_step_ids={1})
