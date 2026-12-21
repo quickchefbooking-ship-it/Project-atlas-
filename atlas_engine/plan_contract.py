@@ -17,6 +17,26 @@ MAX_PLAN_STEPS = 64
 MAX_PLAN_TEXT = 2_000
 MAX_DEPENDENCIES_PER_STEP = 16
 MAX_STEP_INPUT_BYTES = 16 * 1024
+_SECRET_PARAMETER_KEYS = frozenset({
+    "api_key", "apikey", "secret", "client_secret", "password", "passwd",
+    "access_token", "refresh_token", "bearer_token", "authorization",
+    "private_key", "credential", "credentials",
+})
+
+
+def _contains_secret_parameter_key(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            normalized = key.strip().lower().replace("-", "_").replace(" ", "_") if isinstance(key, str) else ""
+            if (
+                normalized in _SECRET_PARAMETER_KEYS
+                or normalized.endswith(("_secret", "_token", "_password", "_api_key", "_credential"))
+                or _contains_secret_parameter_key(item)
+            ):
+                return True
+    elif isinstance(value, (list, tuple)):
+        return any(_contains_secret_parameter_key(item) for item in value)
+    return False
 
 
 def freeze_json(value: Any) -> Any:
@@ -113,6 +133,8 @@ class PlanStep:
             not isinstance(key, str) for key in self.input_parameters
         ):
             raise PlanValidationError("input_parameters must be a JSON object with string keys.")
+        if _contains_secret_parameter_key(self.input_parameters):
+            raise PlanValidationError("Credentials and secret-like fields cannot be stored in plan parameters.")
         try:
             encoded_parameters = json.dumps(
                 thaw_json(self.input_parameters), ensure_ascii=False,
