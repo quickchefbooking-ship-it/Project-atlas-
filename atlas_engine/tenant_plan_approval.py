@@ -64,13 +64,31 @@ def consume_approval_and_approve_plan(
     try:
         db.execute("BEGIN IMMEDIATE")
         plan_row = db.execute(
-            """SELECT plan_json FROM tenant_professor_plans
+            """SELECT state, plan_json FROM tenant_professor_plans
                WHERE tenant_id=? AND plan_id=?""",
             (principal.tenant_id, plan_id),
         ).fetchone()
         if plan_row is None:
             raise TenantPlanNotFound("Plan was not found.")
         current = _decode_plan(plan_row["plan_json"])
+        if plan_row["state"] != current.state.value:
+            raise ApprovalLedgerError("Stored plan state does not match its canonical plan record.")
+        stored_steps = db.execute(
+            """SELECT step_id, ordinal, capability, capability_version, risk
+               FROM tenant_professor_plan_steps
+               WHERE tenant_id=? AND plan_id=? ORDER BY ordinal""",
+            (principal.tenant_id, plan_id),
+        ).fetchall()
+        expected_steps = [
+            (step.step_id, index, step.capability, step.capability_version, step.risk.value)
+            for index, step in enumerate(current.steps)
+        ]
+        actual_steps = [
+            (row["step_id"], row["ordinal"], row["capability"], row["capability_version"], row["risk"])
+            for row in stored_steps
+        ]
+        if actual_steps != expected_steps:
+            raise ApprovalLedgerError("Stored plan steps do not match the canonical plan record.")
         if current.state is not PlanState.AWAITING_APPROVAL or not current.requires_human_approval:
             raise TenantPlanConflict("Plan is not awaiting human approval.")
         binding = tenant_plan_approval_binding(current, principal.tenant_id)
