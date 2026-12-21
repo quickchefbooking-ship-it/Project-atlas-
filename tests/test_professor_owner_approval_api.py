@@ -149,6 +149,11 @@ def test_api_approves_exact_tenant_plan_atomically(tmp_path, monkeypatch):
     assert approved.status_code == 200
     assert approved.json()["plan_state"] == "approved"
     assert approved.json()["execution_enabled"] is False
+    replay = client.post(
+        f"/professor/tenant/plans/{plan.plan_id}/approve",
+        json={"reference": created.json()["reference"]},
+    )
+    assert replay.status_code == 409
 
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
