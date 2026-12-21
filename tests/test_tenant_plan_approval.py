@@ -79,6 +79,7 @@ def test_changed_plan_cannot_consume_approval():
         (__import__("atlas_engine.plan_repository", fromlist=["_encode_plan"])._encode_plan(changed),
          ledger.principal.tenant_id, plan.plan_id),
     )
+    repo.db.commit()
     with pytest.raises(ApprovalLedgerError):
         consume_approval_and_approve_plan(
             ledger, reference=approval.reference, plan_id=plan.plan_id, now=1100,
