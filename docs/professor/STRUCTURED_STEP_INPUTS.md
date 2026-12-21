@@ -12,6 +12,7 @@ hypothetical starting cash.
 - The object is detached from caller-owned values and recursively immutable
   once the plan step is created.
 - Maximum serialized size is 16 KiB per step.
+- Common credential-like field names (API keys, passwords, tokens, secrets and private keys) are rejected; credentials must live in a dedicated secret store, never in plan JSON.
 - Parameters are persisted inside canonical plan JSON.
 - Older persisted plans without the field decode as an empty object. Because the
 canonical plan representation now includes this field, any outstanding
