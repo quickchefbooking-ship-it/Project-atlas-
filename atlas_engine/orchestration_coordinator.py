@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .capability_registry import CapabilityRegistry
-from .plan_contract import PlanState, ProfessorPlan, RiskClass
+from .plan_contract import PlanState, ProfessorPlan, RiskClass, thaw_json
 
 
 class StepReadiness(str, Enum):
@@ -19,6 +19,7 @@ class StepReadiness(str, Enum):
     BLOCKED_MISSING_CAPABILITY = "blocked_missing_capability"
     BLOCKED_RISK_MISMATCH = "blocked_risk_mismatch"
     BLOCKED_SCOPE_MISMATCH = "blocked_scope_mismatch"
+    BLOCKED_INPUT_MISMATCH = "blocked_input_mismatch"
     BLOCKED_DEPENDENCY = "blocked_dependency"
     APPROVAL_UNVERIFIED = "approval_unverified"
 
@@ -101,6 +102,53 @@ def preview_plan(
                 ("No uniquely registered capability version matches this step.",),
             )
             continue
+
+        # Validate explicit parameters against the registered schema before
+        # declaring a step ready. Legacy objective mapping remains available
+        # only for the small, known-safe text/evidence mapping patterns.
+        if step.input_parameters:
+            try:
+                definition.validate_input(thaw_json(step.input_parameters))
+            except (TypeError, ValueError):
+                previews[step_id] = StepPreview(
+                    step_id, step.capability, definition.version,
+                    StepReadiness.BLOCKED_INPUT_MISMATCH,
+                    ("Structured step parameters do not match the registered capability input schema.",),
+                )
+                continue
+        else:
+            required = definition.input_schema.get("required", ())
+            properties = definition.input_schema.get("properties", {})
+            string_fields = [
+                field for field in required
+                if field in properties and properties[field].get("type") == "string"
+            ]
+            special_dependency_mappers = {
+                "research.evidence.bundle",
+                "research.evidence.evaluate",
+                "research.professor.report",
+            }
+            auto_mappable = (
+                step.capability in special_dependency_mappers
+                or (
+                    len(string_fields) == 1
+                    and all(
+                        field == string_fields[0]
+                        or (
+                            field == "limit"
+                            and properties.get(field, {}).get("type") == "integer"
+                        )
+                        for field in required
+                    )
+                )
+            )
+            if not auto_mappable and required:
+                previews[step_id] = StepPreview(
+                    step_id, step.capability, definition.version,
+                    StepReadiness.BLOCKED_INPUT_MISMATCH,
+                    ("This capability requires explicit structured step parameters.",),
+                )
+                continue
 
         if plan.state not in {PlanState.READY, PlanState.APPROVED}:
             previews[step_id] = StepPreview(
