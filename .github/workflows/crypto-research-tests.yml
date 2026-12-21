@@ -13,10 +13,13 @@ on:
   push:
     branches:
       - "atlas/crypto-public-market-data-v1-2026-12-21"
+      - "atlas/crypto-paper-backtest-final-v1-2026-12-21"
     paths:
       - "atlas_trading/**"
       - "tests/test_trading_research.py"
       - "tests/test_crypto_com_market_data.py"
+      - "tests/test_crypto_paper_backtest.py"
+      - "docs/trading/**"
       - ".github/workflows/crypto-research-tests.yml"
       - "requirements.txt"
 
