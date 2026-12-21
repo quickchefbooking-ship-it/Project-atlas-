@@ -1,6 +1,6 @@
 import pytest
 
-from atlas_engine.capability_runtime import build_default_capability_runtime
+from atlas_engine.capability_runtime import CapabilityExecutionError, build_default_capability_runtime
 from atlas_engine.plan_contract import PlanStep, RiskClass
 
 
@@ -21,7 +21,7 @@ def test_runtime_rejects_structured_parameters_that_do_not_match_schema():
         RiskClass.LOCAL_COMPUTATION,
         input_parameters={"expression": 123},
     )
-    with pytest.raises(ValueError, match="schema validation"):
+    with pytest.raises(CapabilityExecutionError, match="schema validation"):
         runtime.input_for_step(step, "1.0.0")
 
 
