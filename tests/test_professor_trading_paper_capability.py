@@ -1,9 +1,9 @@
 import pytest
 
 import atlas_engine.capability_runtime as runtime_module
-from atlas_engine.capability_runtime import CapabilityExecutionError, build_default_capability_runtime
+from atlas_engine.capability_runtime import build_default_capability_runtime
 from atlas_engine.orchestration_coordinator import StepReadiness, preview_plan
-from atlas_engine.paper_backtest import BacktestResult
+from atlas_trading.paper_backtest import BacktestResult
 from atlas_engine.plan_contract import PlanStep, ProfessorPlan, RiskClass
 from atlas_engine.research import Candle
 
