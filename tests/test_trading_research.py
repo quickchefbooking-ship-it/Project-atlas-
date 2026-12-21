@@ -55,7 +55,7 @@ def test_extreme_atr_rejects_invalid_spot_stop_distance():
 
 
 def test_bullish_crossover_returns_proposal_not_execution():
-    closes = [10, 9, 8, 7, 8, 10, 12, 14]
+    closes = [10, 9, 8, 7, 8, 10]
     candles = [candle(i, price, spread=0.2) for i, price in enumerate(closes)]
     config = StrategyConfig(fast_period=2, slow_period=3, atr_period=3, taker_fee_bps=1, slippage_bps=1, min_net_reward_bps=1)
     result = generate_signal(candles, account_equity=5_000, config=config)
@@ -65,7 +65,7 @@ def test_bullish_crossover_returns_proposal_not_execution():
 
 
 def test_bearish_crossover_is_exit_review_not_short_signal():
-    closes = [7, 8, 9, 10, 9, 7, 5]
+    closes = [7, 8, 9, 10, 9, 7]
     candles = [candle(i, price) for i, price in enumerate(closes)]
     config = StrategyConfig(fast_period=2, slow_period=3, atr_period=3)
     result = generate_signal(candles, account_equity=5_000, config=config)
