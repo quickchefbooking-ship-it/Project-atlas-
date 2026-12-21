@@ -7,8 +7,10 @@ with read-only scholarly metadata retrieval.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
+import uuid
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
@@ -19,6 +21,11 @@ from .evidence_engine import build_evidence_bundle
 from .evidence_evaluation import evaluate_evidence_bundle
 from .professor_report import build_professor_report
 from .public_research_adapters import PublicSourceError, search_crossref_works
+from atlas_trading.crypto_com_exchange_market_data import (
+    CryptoComExchangePublicMarketData, TIMEFRAME_MS,
+)
+from atlas_trading.paper_backtest import run_spot_paper_backtest
+from atlas_trading.research import StrategyConfig
 
 
 class CapabilityExecutionError(RuntimeError):
@@ -231,6 +238,72 @@ def _crossref_search(payload: dict[str, Any], deadline: float) -> dict[str, Any]
     }
 
 
+def _crypto_paper_backtest(payload: dict[str, Any], deadline: float) -> dict[str, Any]:
+    """Run a tenant-result-backed paper simulation using public spot data only."""
+    if deadline - time.monotonic() < 9.0:
+        raise TimeoutError("Trading research budget is shorter than the bounded public-data requests.")
+    as_of_ts_ms = int(time.time() * 1000)
+    provider = CryptoComExchangePublicMarketData(timeout_seconds=4.0)
+    candles = provider.fetch_completed_candles(
+        instrument_name=payload["instrument_name"],
+        timeframe=payload["timeframe"],
+        count=payload["count"],
+        end_ts_ms=as_of_ts_ms,
+    )
+    if time.monotonic() >= deadline:
+        raise TimeoutError("Trading market-data request exceeded the step deadline.")
+    config = StrategyConfig()
+    result = run_spot_paper_backtest(
+        candles,
+        initial_cash=float(payload["initial_cash"]),
+        config=config,
+        expected_interval_seconds=TIMEFRAME_MS[payload["timeframe"]] // 1000,
+    )
+    canonical_candles = json.dumps(
+        [[c.timestamp, c.open, c.high, c.low, c.close, c.volume] for c in candles],
+        separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+    )
+    candle_digest = hashlib.sha256(canonical_candles.encode("utf-8")).hexdigest()
+    if time.monotonic() >= deadline:
+        raise TimeoutError("Trading paper simulation exceeded the step deadline.")
+    return {
+        "run_id": "paper-" + uuid.uuid4().hex,
+        "source": "crypto.com-exchange-public",
+        "instrument_name": payload["instrument_name"],
+        "timeframe": payload["timeframe"],
+        "as_of_ts_ms": as_of_ts_ms,
+        "candle_count": len(candles),
+        "candles_sha256": candle_digest,
+        "initial_cash": result.initial_cash,
+        "final_equity": result.final_equity,
+        "total_return_fraction": result.total_return_fraction,
+        "max_drawdown_fraction": result.max_drawdown_fraction,
+        "trade_count": result.trade_count,
+        "winning_trades": result.winning_trades,
+        "losing_trades": result.losing_trades,
+        "win_rate_fraction": result.win_rate_fraction,
+        "gross_pnl": result.gross_pnl,
+        "fees_paid": result.fees_paid,
+        "net_pnl": result.net_pnl,
+        "trades": [
+            {
+                "entry_timestamp": trade.entry_timestamp,
+                "exit_timestamp": trade.exit_timestamp,
+                "quantity": trade.quantity,
+                "entry_price": trade.entry_price,
+                "exit_price": trade.exit_price,
+                "gross_pnl": trade.gross_pnl,
+                "fees_paid": trade.fees_paid,
+                "net_pnl": trade.net_pnl,
+                "exit_reason": trade.exit_reason,
+            }
+            for trade in result.trades
+        ],
+        "execution_enabled": False,
+        "notice": "Historical paper simulation only. Public Exchange data was used; no account was accessed and no orders were placed.",
+    }
+
+
 def build_default_capability_runtime() -> CapabilityRuntime:
     """Build the trusted catalogue and application-owned bounded handlers."""
     math = CapabilityDefinition(
@@ -429,7 +502,79 @@ def build_default_capability_runtime() -> CapabilityRuntime:
         timeout_seconds=10,
         approval_required=False,
     )
-    registry = CapabilityRegistry((math, research, evidence, evaluation, report))
+    trading_paper = CapabilityDefinition(
+        name="trading.paper_backtest.run",
+        version="1.0.0",
+        risk_class="local_computation",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "instrument_name": {"type": "string", "pattern": "^[A-Z0-9_]{3,32}$"},
+                "timeframe": {"type": "string", "enum": list(TIMEFRAME_MS)},
+                "count": {"type": "integer", "minimum": 22, "maximum": 200},
+                "initial_cash": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000000},
+            },
+            "required": ["instrument_name", "timeframe", "count", "initial_cash"],
+            "additionalProperties": False,
+        },
+        output_schema={
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "pattern": "^paper-[a-f0-9]{32}$"},
+                "source": {"type": "string", "const": "crypto.com-exchange-public"},
+                "instrument_name": {"type": "string", "pattern": "^[A-Z0-9_]{3,32}$"},
+                "timeframe": {"type": "string", "enum": list(TIMEFRAME_MS)},
+                "as_of_ts_ms": {"type": "integer", "minimum": 1},
+                "candle_count": {"type": "integer", "minimum": 22, "maximum": 200},
+                "candles_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "initial_cash": {"type": "number", "exclusiveMinimum": 0},
+                "final_equity": {"type": "number", "minimum": 0},
+                "total_return_fraction": {"type": "number"},
+                "max_drawdown_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+                "trade_count": {"type": "integer", "minimum": 0, "maximum": 200},
+                "winning_trades": {"type": "integer", "minimum": 0, "maximum": 200},
+                "losing_trades": {"type": "integer", "minimum": 0, "maximum": 200},
+                "win_rate_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+                "gross_pnl": {"type": "number"},
+                "fees_paid": {"type": "number", "minimum": 0},
+                "net_pnl": {"type": "number"},
+                "trades": {
+                    "type": "array", "maxItems": 200,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "entry_timestamp": {"type": "integer", "minimum": 0},
+                            "exit_timestamp": {"type": "integer", "minimum": 0},
+                            "quantity": {"type": "number", "exclusiveMinimum": 0},
+                            "entry_price": {"type": "number", "exclusiveMinimum": 0},
+                            "exit_price": {"type": "number", "exclusiveMinimum": 0},
+                            "gross_pnl": {"type": "number"},
+                            "fees_paid": {"type": "number", "minimum": 0},
+                            "net_pnl": {"type": "number"},
+                            "exit_reason": {"type": "string", "enum": ["stop_gap", "target_gap", "strategy_exit", "stop", "target", "end_of_test"]},
+                        },
+                        "required": ["entry_timestamp", "exit_timestamp", "quantity", "entry_price", "exit_price", "gross_pnl", "fees_paid", "net_pnl", "exit_reason"],
+                        "additionalProperties": False,
+                    },
+                },
+                "execution_enabled": {"type": "boolean", "const": False},
+                "notice": {"type": "string", "maxLength": 300},
+            },
+            "required": [
+                "run_id", "source", "instrument_name", "timeframe", "as_of_ts_ms",
+                "candle_count", "candles_sha256", "initial_cash", "final_equity",
+                "total_return_fraction", "max_drawdown_fraction", "trade_count",
+                "winning_trades", "losing_trades", "win_rate_fraction", "gross_pnl",
+                "fees_paid", "net_pnl", "trades", "execution_enabled", "notice",
+            ],
+            "additionalProperties": False,
+        },
+        required_scopes=("trading:paper",),
+        side_effects=False,
+        timeout_seconds=20,
+        approval_required=False,
+    )
+    registry = CapabilityRegistry((math, research, evidence, evaluation, report, trading_paper))
     return CapabilityRuntime(
         registry,
         {
@@ -438,5 +583,6 @@ def build_default_capability_runtime() -> CapabilityRuntime:
             evidence.identity: _evidence_bundle,
             evaluation.identity: _evidence_evaluate,
             report.identity: _professor_report,
+            trading_paper.identity: _crypto_paper_backtest,
         },
     )
