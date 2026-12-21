@@ -11,7 +11,7 @@ from atlas_engine.tenant_plan_approval import (
     consume_approval_and_approve_plan, tenant_plan_approval_binding,
 )
 from atlas_engine.tenant_plan_repository import (
-    TenantPlanRepository, initialize_tenant_plan_schema,
+    TenantPlanConflict, TenantPlanRepository, initialize_tenant_plan_schema,
 )
 
 ISSUER = "https://identity.example.test"
@@ -60,7 +60,7 @@ def test_exact_approval_and_plan_transition_commit_together():
     assert approved.approval_reference == approval.reference
     assert repo.get(plan.plan_id).state is PlanState.APPROVED
     assert consumed.reference == approval.reference
-    with pytest.raises(ApprovalLedgerError):
+    with pytest.raises(TenantPlanConflict):
         consume_approval_and_approve_plan(
             ledger, reference=approval.reference, plan_id=plan.plan_id, now=1101,
         )
