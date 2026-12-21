@@ -127,6 +127,7 @@ def test_approval_and_consumption_rows_are_append_only():
             "UPDATE professor_owner_approvals SET action_id='github.merge_pr' WHERE reference=?",
             (approval.reference,),
         )
+    db.rollback()  # A rejected SQLite statement leaves the caller transaction open.
     consume(ledger, approval)
     with pytest.raises(sqlite3.IntegrityError):
         db.execute(
