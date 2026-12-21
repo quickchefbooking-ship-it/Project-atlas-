@@ -63,7 +63,7 @@ def test_owner_can_record_and_consume_exact_approval_once(tmp_path, monkeypatch)
         "/professor/owner-approvals/consume",
         json={**approval_payload(), "reference": reference},
     )
-    assert consumed.status_code == 200
+    assert consumed.status_code == 200, consumed.json()
     assert consumed.json()["status"] == "approval_consumed"
     assert consumed.json()["execution_enabled"] is False
     replay = client.post(
