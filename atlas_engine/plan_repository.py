@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from .plan_contract import PlanState, PlanStep, ProfessorPlan, RiskClass
+from .plan_contract import PlanState, PlanStep, ProfessorPlan, RiskClass, thaw_json
 from .storage import get_connection
 from .step_execution_repository import initialize_step_execution_schema
 
@@ -68,6 +68,7 @@ def _encode_plan(plan: ProfessorPlan) -> str:
                 "timeout_seconds": step.timeout_seconds,
                 "resource_budget": step.resource_budget,
                 "capability_version": step.capability_version,
+                "input_parameters": thaw_json(step.input_parameters),
             }
             for step in plan.steps
         ],
@@ -89,6 +90,7 @@ def _decode_plan(raw: str) -> ProfessorPlan:
             timeout_seconds=item["timeout_seconds"],
             resource_budget=item["resource_budget"],
             capability_version=item.get("capability_version"),
+            input_parameters=item.get("input_parameters", {}),
         )
         for item in payload["steps"]
     )
