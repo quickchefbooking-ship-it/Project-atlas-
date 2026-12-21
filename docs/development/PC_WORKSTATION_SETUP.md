@@ -30,7 +30,8 @@ Install only:
 2. Git for Windows (including Git Credential Manager).
 3. Visual Studio Code.
 4. Python 3.11 (64-bit), with the Python launcher.
-5. A current browser.
+5. Node.js 18 or newer (required by Crypto.com's official App skill scripts).
+6. A current browser.
 
 Docker Desktop, local AI model runtimes, and GPU tooling can wait until a
 specific development task needs them. Do not spend the limited hardware budget
