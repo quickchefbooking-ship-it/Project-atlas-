@@ -54,7 +54,7 @@ ChatGPT, a source file, a terminal transcript, or a Git commit.
 
 For the current research branch:
 
-    git switch --track origin/atlas/crypto-research-risk-engine-v1-2026-12-21
+    git switch --track origin/atlas/crypto-research-risk-engine-clean-v1-2026-12-21
 
 Before editing or switching branches:
 
