@@ -131,7 +131,7 @@ def test_action_binding_digest_covers_structured_step_parameters():
         "plan-input-binding", "Run a paper simulation", ("Record results",),
         (PlanStep(
             "paper", "trading.paper_backtest", "Backtest a spot pair",
-            RiskClass.DRAFT_CREATION,
+            RiskClass.EXTERNAL_SIDE_EFFECT,
             input_parameters={"instrument_name": "BTC_USD", "count": 250},
         ),),
         state=PlanState.AWAITING_APPROVAL,
@@ -140,7 +140,7 @@ def test_action_binding_digest_covers_structured_step_parameters():
         "plan-input-binding", "Run a paper simulation", ("Record results",),
         (PlanStep(
             "paper", "trading.paper_backtest", "Backtest a spot pair",
-            RiskClass.DRAFT_CREATION,
+            RiskClass.EXTERNAL_SIDE_EFFECT,
             input_parameters={"instrument_name": "ETH_USD", "count": 250},
         ),),
         state=PlanState.AWAITING_APPROVAL,
