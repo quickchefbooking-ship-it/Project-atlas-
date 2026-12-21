@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 import time
 import uuid
@@ -30,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     now_seconds = int(time.time())
     run_id = args.run_id or ("paper-" + uuid.uuid4().hex)
-    end_ts_ms = args.end_ts_ms or now_seconds * 1000
+    end_ts_ms = now_seconds * 1000 if args.end_ts_ms is None else args.end_ts_ms
     try:
         record = run_crypto_spot_paper_backtest(
             database_path=args.db_path,
@@ -42,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             end_ts_ms=end_ts_ms,
             created_at=now_seconds,
         )
-    except (ValueError, MarketDataError, OSError) as exc:
+    except (ValueError, MarketDataError, OSError, sqlite3.Error) as exc:
         print(json.dumps({"status": "error", "message": str(exc)}), file=sys.stderr)
         return 2
 
