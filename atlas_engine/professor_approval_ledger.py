@@ -100,7 +100,7 @@ class TenantOwnerApprovalLedger:
         self.configured_owner_issuer = configured_owner_issuer
         self.configured_owner_subject = configured_owner_subject
         self.owner_key = hashlib.sha256(
-            (principal.issuer + "\\0" + principal.subject).encode("utf-8")
+            (principal.issuer + "\0" + principal.subject).encode("utf-8")
         ).hexdigest()
 
     def register(
@@ -167,6 +167,8 @@ class TenantOwnerApprovalLedger:
             raise ApprovalLedgerError("A valid approval reference is required.")
         if type(now) is not int or now < 0:
             raise ApprovalLedgerError("Consumption time must be a non-negative integer.")
+        if type(action_version) is not int or action_version < 1:
+            raise ApprovalLedgerError("Action version must be a positive integer.")
         try:
             canonical = json.dumps(
                 parameters, ensure_ascii=False, sort_keys=True,
