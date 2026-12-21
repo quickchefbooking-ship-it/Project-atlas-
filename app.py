@@ -617,7 +617,6 @@ def inspect_tenant_professor_plan(
                         "step_id": item.step_id,
                         "capability": item.capability,
                         "capability_version": item.capability_version,
-                        "input_parameters": thaw_json(item.input_parameters),
                         "readiness": item.readiness.value,
                         "reasons": list(item.reasons),
                     }
@@ -640,6 +639,7 @@ def inspect_tenant_professor_plan(
                         "depends_on": list(item.depends_on),
                         "required_scopes": list(item.required_scopes),
                         "capability_version": item.capability_version,
+                        "input_parameters": thaw_json(item.input_parameters),
                     }
                     for item in report.plan.steps
                 ],
