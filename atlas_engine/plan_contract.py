@@ -135,7 +135,7 @@ class PlanStep:
             not isinstance(key, str) for key in self.input_parameters
         ):
             raise PlanValidationError("input_parameters must be a JSON object with string keys.")
-        if _contains_secret_parameter_key(self.input_parameters):
+        if _contains_forbidden_parameter_key(self.input_parameters):
             raise PlanValidationError("Plan parameter keys must be strings and cannot contain credential fields.")
         try:
             encoded_parameters = json.dumps(
