@@ -27,15 +27,17 @@ _SECRET_PARAMETER_KEYS = frozenset({
 def _contains_forbidden_parameter_key(value: Any) -> bool:
     if isinstance(value, Mapping):
         for key, item in value.items():
-            normalized = key.strip().lower().replace("-", "_").replace(" ", "_") if isinstance(key, str) else ""
+            if not isinstance(key, str):
+                return True
+            normalized = key.strip().lower().replace("-", "_").replace(" ", "_")
             if (
                 normalized in _SECRET_PARAMETER_KEYS
                 or normalized.endswith(("_secret", "_token", "_password", "_api_key", "_credential"))
-                or _contains_secret_parameter_key(item)
+                or _contains_forbidden_parameter_key(item)
             ):
                 return True
     elif isinstance(value, (list, tuple)):
-        return any(_contains_secret_parameter_key(item) for item in value)
+        return any(_contains_forbidden_parameter_key(item) for item in value)
     return False
 
 
