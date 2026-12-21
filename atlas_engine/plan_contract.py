@@ -18,9 +18,9 @@ MAX_PLAN_TEXT = 2_000
 MAX_DEPENDENCIES_PER_STEP = 16
 MAX_STEP_INPUT_BYTES = 16 * 1024
 _SECRET_PARAMETER_KEYS = frozenset({
-    "api_key", "apikey", "secret", "client_secret", "password", "passwd",
-    "access_token", "refresh_token", "bearer_token", "authorization",
-    "private_key", "credential", "credentials",
+    "api_key", "apikey", "secret", "client_secret", "clientsecret", "password", "passwd",
+    "access_token", "accesstoken", "refresh_token", "refreshtoken", "bearer_token", "bearertoken", "authtoken", "authorization",
+    "private_key", "privatekey", "credential", "credentials",
 })
 
 
