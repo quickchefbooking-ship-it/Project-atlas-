@@ -109,3 +109,16 @@ def test_structured_step_inputs_reject_non_json_and_oversized_values():
         PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, input_parameters={"payload": "x" * 17000})
     with pytest.raises(PlanValidationError, match="JSON object"):
         PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, input_parameters=["not", "an", "object"])
+
+
+def test_structured_inputs_reject_credentials_and_nested_non_string_keys():
+    with pytest.raises(PlanValidationError, match="credential fields"):
+        PlanStep(
+            "x", "capability", "objective", RiskClass.READ_ONLY,
+            input_parameters={"settings": {"api_key": "do-not-store"}},
+        )
+    with pytest.raises(PlanValidationError, match="credential fields"):
+        PlanStep(
+            "x", "capability", "objective", RiskClass.READ_ONLY,
+            input_parameters={"settings": {1: "not a JSON object key"}},
+        )
