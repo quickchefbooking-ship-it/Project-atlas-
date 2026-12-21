@@ -38,6 +38,8 @@ from atlas_engine.tenant_membership import SQLiteMembershipRegistry
 from atlas_engine.identity_policy import AuthorizationDenied
 from atlas_engine.capability_registry import CapabilityRegistry
 from atlas_engine.capability_runtime import build_default_capability_runtime
+from atlas_engine.department_registry import build_default_department_registry
+from atlas_engine.department_leadership import build_default_department_boss_registry
 from atlas_engine.tenant_plan_execution import router as tenant_plan_execution_router
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, initialize_tenant_plan_schema
 from atlas_engine.tenant_step_execution_repository import TenantStepExecutionRepository, TenantStepNotFound, initialize_tenant_step_schema
@@ -100,7 +102,7 @@ api = TaskAPI(manager, LocalTaskExecutor("local"), Evaluator, LearningMemory(), 
 async def lifespan(app: FastAPI):
     """Import repository-owned curated references into the persistent local store."""
     app.state.capability_execution_enabled = _capability_execution_enabled_from_environment()
-    imported = load_bundled_knowledge()
+    # Department bosses are trusted leadership manifests; all operational arms remain planned/disabled until tenant enablement and scopes are provisioned.\n    app.state.department_registry = build_default_department_registry(app.state.tenant_capability_registry)\n    app.state.department_boss_registry = build_default_department_boss_registry(app.state.department_registry)\n    imported = load_bundled_knowledge()
     if storage.get_source("manual-paste") is None:
         register_source("manual-paste", "Manual Research Imports", "manual_paste", access_mode="approval_gated")
     if storage.get_source("github-public") is None:
