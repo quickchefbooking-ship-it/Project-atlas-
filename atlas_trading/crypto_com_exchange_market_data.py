@@ -107,7 +107,7 @@ class CryptoComExchangePublicMarketData:
             raise MarketDataError("Instrument response did not contain a data list.")
         instruments: list[SpotInstrument] = []
         for item in data:
-            if not isinstance(item, dict) or item.get("inst_type") != "SPOT":
+            if not isinstance(item, dict) or item.get("inst_type") != "CCY_PAIR":
                 continue
             symbol = item.get("symbol")
             base = item.get("base_ccy")
