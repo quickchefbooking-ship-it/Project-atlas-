@@ -92,6 +92,7 @@ def run_spot_paper_backtest(
 
     cash = float(initial_cash)
     position: _OpenPosition | None = None
+    last_exit_timestamp: int | None = None
     trades: list[PaperTrade] = []
     curve: list[tuple[int, float]] = [(candles[0].timestamp, cash)]
     peak_equity = cash
@@ -100,7 +101,7 @@ def run_spot_paper_backtest(
     slippage_rate = config.slippage_bps / 10_000.0
 
     def close_position(timestamp: int, raw_exit: float, reason: str) -> None:
-        nonlocal cash, position
+        nonlocal cash, position, last_exit_timestamp
         assert position is not None
         exit_price = raw_exit * (1.0 - slippage_rate)
         exit_fee = position.quantity * exit_price * fee_rate
@@ -119,6 +120,7 @@ def run_spot_paper_backtest(
             exit_reason=reason,
         ))
         position = None
+        last_exit_timestamp = timestamp
 
     for index in range(1, len(candles)):
         candle = candles[index]
@@ -145,7 +147,7 @@ def run_spot_paper_backtest(
                 elif target_hit:
                     close_position(candle.timestamp, position.target_price, "target")
 
-        if position is None and signal.action is SignalAction.BUY:
+        if position is None and last_exit_timestamp != candle.timestamp and signal.action is SignalAction.BUY:
             atr = _atr(candles[:index], config.atr_period)
             if atr is not None:
                 entry_price = candle.open * (1.0 + slippage_rate)
