@@ -502,7 +502,79 @@ def build_default_capability_runtime() -> CapabilityRuntime:
         timeout_seconds=10,
         approval_required=False,
     )
-    registry = CapabilityRegistry((math, research, evidence, evaluation, report))
+    trading_paper = CapabilityDefinition(
+        name="trading.paper_backtest.run",
+        version="1.0.0",
+        risk_class="local_computation",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "instrument_name": {"type": "string", "pattern": "^[A-Z0-9_]{3,32}$"},
+                "timeframe": {"type": "string", "enum": list(TIMEFRAME_MS)},
+                "count": {"type": "integer", "minimum": 22, "maximum": 200},
+                "initial_cash": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000000},
+            },
+            "required": ["instrument_name", "timeframe", "count", "initial_cash"],
+            "additionalProperties": False,
+        },
+        output_schema={
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "pattern": "^paper-[a-f0-9]{32}$"},
+                "source": {"type": "string", "const": "crypto.com-exchange-public"},
+                "instrument_name": {"type": "string", "pattern": "^[A-Z0-9_]{3,32}$"},
+                "timeframe": {"type": "string", "enum": list(TIMEFRAME_MS)},
+                "as_of_ts_ms": {"type": "integer", "minimum": 1},
+                "candle_count": {"type": "integer", "minimum": 22, "maximum": 200},
+                "candles_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "initial_cash": {"type": "number", "exclusiveMinimum": 0},
+                "final_equity": {"type": "number", "minimum": 0},
+                "total_return_fraction": {"type": "number"},
+                "max_drawdown_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+                "trade_count": {"type": "integer", "minimum": 0, "maximum": 200},
+                "winning_trades": {"type": "integer", "minimum": 0, "maximum": 200},
+                "losing_trades": {"type": "integer", "minimum": 0, "maximum": 200},
+                "win_rate_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+                "gross_pnl": {"type": "number"},
+                "fees_paid": {"type": "number", "minimum": 0},
+                "net_pnl": {"type": "number"},
+                "trades": {
+                    "type": "array", "maxItems": 200,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "entry_timestamp": {"type": "integer", "minimum": 0},
+                            "exit_timestamp": {"type": "integer", "minimum": 0},
+                            "quantity": {"type": "number", "exclusiveMinimum": 0},
+                            "entry_price": {"type": "number", "exclusiveMinimum": 0},
+                            "exit_price": {"type": "number", "exclusiveMinimum": 0},
+                            "gross_pnl": {"type": "number"},
+                            "fees_paid": {"type": "number", "minimum": 0},
+                            "net_pnl": {"type": "number"},
+                            "exit_reason": {"type": "string", "enum": ["stop_gap", "target_gap", "strategy_exit", "stop", "target", "end_of_test"]},
+                        },
+                        "required": ["entry_timestamp", "exit_timestamp", "quantity", "entry_price", "exit_price", "gross_pnl", "fees_paid", "net_pnl", "exit_reason"],
+                        "additionalProperties": False,
+                    },
+                },
+                "execution_enabled": {"type": "boolean", "const": False},
+                "notice": {"type": "string", "maxLength": 300},
+            },
+            "required": [
+                "run_id", "source", "instrument_name", "timeframe", "as_of_ts_ms",
+                "candle_count", "candles_sha256", "initial_cash", "final_equity",
+                "total_return_fraction", "max_drawdown_fraction", "trade_count",
+                "winning_trades", "losing_trades", "win_rate_fraction", "gross_pnl",
+                "fees_paid", "net_pnl", "trades", "execution_enabled", "notice",
+            ],
+            "additionalProperties": False,
+        },
+        required_scopes=("trading:paper",),
+        side_effects=False,
+        timeout_seconds=20,
+        approval_required=False,
+    )
+    registry = CapabilityRegistry((math, research, evidence, evaluation, report, trading_paper))
     return CapabilityRuntime(
         registry,
         {
@@ -511,5 +583,6 @@ def build_default_capability_runtime() -> CapabilityRuntime:
             evidence.identity: _evidence_bundle,
             evaluation.identity: _evidence_evaluate,
             report.identity: _professor_report,
+            trading_paper.identity: _crypto_paper_backtest,
         },
     )
