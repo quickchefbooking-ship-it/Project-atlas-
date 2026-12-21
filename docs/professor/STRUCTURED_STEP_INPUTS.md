@@ -13,7 +13,10 @@ hypothetical starting cash.
   once the plan step is created.
 - Maximum serialized size is 16 KiB per step.
 - Parameters are persisted inside canonical plan JSON.
-- Older persisted plans without the field decode as an empty object.
+- Older persisted plans without the field decode as an empty object. Because the
+canonical plan representation now includes this field, any outstanding
+pre-change approval digest will no longer match and must be reviewed and
+reissued rather than silently reused.
 - Structured parameters are included in the canonical plan digest used by
   action-bound owner approval.
 
