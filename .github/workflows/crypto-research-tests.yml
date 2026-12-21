@@ -1,0 +1,37 @@
+name: Crypto research engine tests
+
+on:
+  pull_request:
+    paths:
+      - "atlas_trading/**"
+      - "tests/test_trading_research.py"
+      - "docs/trading/CRYPTO_COM_APP_INTEGRATION.md"
+      - ".github/workflows/crypto-research-tests.yml"
+      - "requirements.txt"
+  push:
+    branches:
+      - "atlas/crypto-research-risk-engine-v1-2026-12-21"
+    paths:
+      - "atlas_trading/**"
+      - "tests/test_trading_research.py"
+      - ".github/workflows/crypto-research-tests.yml"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  crypto-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Run crypto research tests
+        run: python -m pytest -q tests/test_trading_research.py
