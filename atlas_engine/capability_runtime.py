@@ -126,6 +126,9 @@ class CapabilityRuntime:
             except ValueError as exc:
                 raise CapabilityExecutionError("Structured capability input failed schema validation.") from exc
             return payload
+        if not definition.input_schema.get("required"):
+            definition.validate_input({})
+            return {}
         return self.input_for_objective(
             step.capability, version, step.objective,
             dependency_outputs=dependency_outputs,
