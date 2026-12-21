@@ -14,6 +14,11 @@ from pydantic import BaseModel, Field
 
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
+from .tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, TenantPlanConflict
+from .tenant_plan_approval import (
+    consume_approval_and_approve_plan,
+    tenant_plan_approval_binding,
+)
 from .professor_approval_ledger import (
     ApprovalLedgerConflict,
     ApprovalLedgerError,
@@ -21,6 +26,11 @@ from .professor_approval_ledger import (
 )
 
 router = APIRouter()
+
+
+class TenantPlanApprovalInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    reference: str = Field(min_length=40, max_length=128)
 
 
 class OwnerApprovalCreateInput(BaseModel):
@@ -138,5 +148,77 @@ def consume_owner_approval(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
         raise HTTPException(status_code=503, detail="Professor approval storage is temporarily unavailable.") from None
+    finally:
+        db.close()
+
+
+
+@router.get("/professor/tenant/plans/{plan_id}/approval-binding")
+def get_tenant_plan_approval_binding(
+    plan_id: str,
+    request: Request,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    """Return the exact plan digest and action parameters for owner review."""
+    db, ledger = _owner_ledger(request, principal)
+    try:
+        repository = TenantPlanRepository(db, principal)
+        plan = repository.get(plan_id)
+        binding = tenant_plan_approval_binding(plan, principal.tenant_id)
+        return {
+            "status": "approval_review_required",
+            "plan_id": plan.plan_id,
+            "plan_state": plan.state.value,
+            "binding": binding,
+            "execution_enabled": False,
+            "message": "Review this exact plan version before recording owner approval.",
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Tenant plan review denied.") from None
+    except TenantPlanNotFound:
+        raise HTTPException(status_code=404, detail="Plan was not found.") from None
+    except (ApprovalLedgerError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Professor tenant storage is temporarily unavailable.") from None
+    finally:
+        db.close()
+
+
+@router.post("/professor/tenant/plans/{plan_id}/approve")
+def approve_tenant_plan(
+    plan_id: str,
+    payload: TenantPlanApprovalInput,
+    request: Request,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    """Atomically consume the exact owner approval and approve plan metadata."""
+    db, ledger = _owner_ledger(request, principal)
+    try:
+        approved, consumed = consume_approval_and_approve_plan(
+            ledger,
+            reference=payload.reference,
+            plan_id=plan_id,
+            now=int(time.time()),
+        )
+        return {
+            "status": "plan_approved",
+            "plan_id": approved.plan_id,
+            "plan_state": approved.state.value,
+            "approval_reference": consumed.reference,
+            "consumed_at": consumed.consumed_at,
+            "execution_enabled": False,
+            "message": "The plan metadata is approved. No task was claimed, dispatched or executed.",
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Tenant plan approval denied.") from None
+    except (ApprovalLedgerConflict, TenantPlanConflict) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except TenantPlanNotFound:
+        raise HTTPException(status_code=404, detail="Plan was not found.") from None
+    except ApprovalLedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Professor tenant storage is temporarily unavailable.") from None
     finally:
         db.close()
