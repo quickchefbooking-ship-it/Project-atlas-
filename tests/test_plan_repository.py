@@ -8,6 +8,7 @@ from atlas_engine.plan_repository import (
     PlanNotFound,
     PlanRepository,
     PlanStateConflict,
+    _decode_plan,
 )
 
 
@@ -198,3 +199,43 @@ def test_plan_contract_approve_preserves_reference():
     approved = awaiting.approve(approval_reference="approval-contract-1")
     assert approved.state is PlanState.APPROVED
     assert approved.approval_reference == "approval-contract-1"
+
+
+def test_structured_step_parameters_round_trip_and_remain_in_plan(repository):
+    original = ProfessorPlan(
+        plan_id="plan-with-inputs",
+        objective="Run a bounded paper simulation",
+        acceptance_criteria=("Store a reproducible paper result",),
+        steps=(PlanStep(
+            step_id="paper-run", capability="trading.paper_backtest",
+            objective="Backtest BTC/USD", risk=RiskClass.DRAFT_CREATION,
+            required_scopes=("trading:paper",), capability_version="1.0.0",
+            input_parameters={"instrument_name": "BTC_USD", "timeframe": "1h", "count": 250},
+        ),),
+    )
+    repository.create(original)
+    restored = repository.get(original.plan_id)
+    assert restored == original
+    assert restored.steps[0].input_parameters["instrument_name"] == "BTC_USD"
+    ready = repository.transition(
+        original.plan_id, expected_state=PlanState.DRAFT, new_state=PlanState.READY
+    )
+    assert ready.steps[0].input_parameters["count"] == 250
+
+
+def test_legacy_plan_json_without_input_parameters_remains_readable():
+    legacy = {
+        "plan_id": "legacy-plan",
+        "objective": "Read an old plan",
+        "acceptance_criteria": ["Preserve compatibility"],
+        "state": "draft",
+        "steps": [{
+            "step_id": "step-1", "capability": "knowledge.search",
+            "objective": "Search", "risk": "read_only", "depends_on": [],
+            "required_scopes": [], "expected_output": "", "timeout_seconds": 30,
+            "resource_budget": 1,
+        }],
+    }
+    import json
+    restored = _decode_plan(json.dumps(legacy))
+    assert dict(restored.steps[0].input_parameters) == {}

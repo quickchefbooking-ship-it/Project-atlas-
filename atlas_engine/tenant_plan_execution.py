@@ -301,12 +301,12 @@ def execute_next_tenant_professor_step(
             )
 
         try:
-            # Capability-specific input mapping is derived from the trusted
-            # registered schema. The plan objective is data, never executable code.
+            # Explicit structured parameters are validated against the trusted
+            # capability schema; legacy text mapping remains limited to safe
+            # built-in mappers. The objective is data, never executable code.
             dependency_outputs = steps.dependency_results(plan_id, step.step_id)
-            capability_input = runtime.input_for_objective(
-                step.capability, version, step.objective,
-                dependency_outputs=dependency_outputs,
+            capability_input = runtime.input_for_step(
+                step, version, dependency_outputs=dependency_outputs,
             )
             # The committed reservation is a hard precondition for dispatch.
             # If its transaction fails, runtime.execute is never reached.

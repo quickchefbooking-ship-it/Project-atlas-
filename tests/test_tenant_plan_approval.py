@@ -124,3 +124,27 @@ def test_step_metadata_tampering_blocks_approval_without_consuming_reference():
     ).fetchone() is None
     assert repo.get(plan.plan_id).state is PlanState.AWAITING_APPROVAL
     db.close()
+
+
+def test_action_binding_digest_covers_structured_step_parameters():
+    original = ProfessorPlan(
+        "plan-input-binding", "Run a paper simulation", ("Record results",),
+        (PlanStep(
+            "paper", "trading.paper_backtest", "Backtest a spot pair",
+            RiskClass.EXTERNAL_SIDE_EFFECT,
+            input_parameters={"instrument_name": "BTC_USD", "count": 250},
+        ),),
+        state=PlanState.AWAITING_APPROVAL,
+    )
+    changed = ProfessorPlan(
+        "plan-input-binding", "Run a paper simulation", ("Record results",),
+        (PlanStep(
+            "paper", "trading.paper_backtest", "Backtest a spot pair",
+            RiskClass.EXTERNAL_SIDE_EFFECT,
+            input_parameters={"instrument_name": "ETH_USD", "count": 250},
+        ),),
+        state=PlanState.AWAITING_APPROVAL,
+    )
+    original_binding = tenant_plan_approval_binding(original, "tenant-1")
+    changed_binding = tenant_plan_approval_binding(changed, "tenant-1")
+    assert original_binding["parameters"]["plan_sha256"] != changed_binding["parameters"]["plan_sha256"]

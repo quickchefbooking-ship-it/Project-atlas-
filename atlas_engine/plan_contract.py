@@ -6,14 +6,57 @@ and an authorized capability executor are supplied by the application.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Mapping
+import json
+from types import MappingProxyType
+from typing import Any, Mapping
 
 
 MAX_PLAN_STEPS = 64
 MAX_PLAN_TEXT = 2_000
 MAX_DEPENDENCIES_PER_STEP = 16
+MAX_STEP_INPUT_BYTES = 16 * 1024
+_SECRET_PARAMETER_KEYS = frozenset({
+    "api_key", "apikey", "secret", "client_secret", "clientsecret", "password", "passwd",
+    "access_token", "accesstoken", "refresh_token", "refreshtoken", "bearer_token", "bearertoken", "authtoken", "authorization",
+    "private_key", "privatekey", "credential", "credentials",
+})
+
+
+def _contains_forbidden_parameter_key(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                return True
+            normalized = key.strip().lower().replace("-", "_").replace(" ", "_")
+            if (
+                normalized in _SECRET_PARAMETER_KEYS
+                or normalized.endswith(("_secret", "_token", "_password", "_api_key", "_credential"))
+                or _contains_forbidden_parameter_key(item)
+            ):
+                return True
+    elif isinstance(value, (list, tuple)):
+        return any(_contains_forbidden_parameter_key(item) for item in value)
+    return False
+
+
+def freeze_json(value: Any) -> Any:
+    """Return a detached, recursively immutable JSON-compatible value."""
+    if isinstance(value, dict):
+        return MappingProxyType({key: freeze_json(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(freeze_json(item) for item in value)
+    return value
+
+
+def thaw_json(value: Any) -> Any:
+    """Convert recursively frozen JSON values back to ordinary dict/list data."""
+    if isinstance(value, Mapping):
+        return {key: thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [thaw_json(item) for item in value]
+    return value
 
 
 class PlanValidationError(ValueError):
@@ -51,6 +94,7 @@ class PlanStep:
     timeout_seconds: int = 30
     resource_budget: int = 1
     capability_version: str | None = None
+    input_parameters: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         for value, label in (
@@ -86,6 +130,24 @@ class PlanStep:
             or len(self.capability_version) > 64
         ):
             raise PlanValidationError("capability_version must be a non-empty string of at most 64 characters.")
+
+        if not isinstance(self.input_parameters, Mapping) or any(
+            not isinstance(key, str) for key in self.input_parameters
+        ):
+            raise PlanValidationError("input_parameters must be a JSON object with string keys.")
+        if _contains_forbidden_parameter_key(self.input_parameters):
+            raise PlanValidationError("Plan parameter keys must be strings and cannot contain credential fields.")
+        try:
+            encoded_parameters = json.dumps(
+                thaw_json(self.input_parameters), ensure_ascii=False,
+                sort_keys=True, separators=(",", ":"), allow_nan=False,
+            )
+        except (TypeError, ValueError, RecursionError):
+            raise PlanValidationError("input_parameters must contain only finite JSON-compatible values.") from None
+        if len(encoded_parameters.encode("utf-8")) > MAX_STEP_INPUT_BYTES:
+            raise PlanValidationError("input_parameters exceed the maximum permitted size.")
+        detached_parameters = json.loads(encoded_parameters)
+        object.__setattr__(self, "input_parameters", freeze_json(detached_parameters))
 
 
 @dataclass(frozen=True)

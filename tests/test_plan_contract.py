@@ -6,6 +6,7 @@ from atlas_engine.plan_contract import (
     PlanValidationError,
     ProfessorPlan,
     RiskClass,
+    thaw_json,
 )
 
 
@@ -85,3 +86,39 @@ def test_step_timeout_and_budget_are_bounded():
 def test_plan_requires_acceptance_criteria():
     with pytest.raises(PlanValidationError, match="acceptance"):
         ProfessorPlan("p", "objective", (), (step("one"),))
+
+
+def test_structured_step_inputs_are_detached_and_recursively_immutable():
+    supplied = {"options": {"symbols": ["BTC_USD", "BTC_USDT"]}}
+    item = PlanStep(
+        "trade-research", "trading.paper_backtest", "Run a paper simulation",
+        RiskClass.DRAFT_CREATION, input_parameters=supplied,
+    )
+    supplied["options"]["symbols"].append("ETH_USD")
+    assert thaw_json(item.input_parameters) == {
+        "options": {"symbols": ["BTC_USD", "BTC_USDT"]}
+    }
+    with pytest.raises(TypeError):
+        item.input_parameters["options"]["symbols"][0] = "ETH_USD"
+
+
+def test_structured_step_inputs_reject_non_json_and_oversized_values():
+    with pytest.raises(PlanValidationError, match="finite JSON-compatible"):
+        PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, input_parameters={"bad": float("nan")})
+    with pytest.raises(PlanValidationError, match="maximum permitted size"):
+        PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, input_parameters={"payload": "x" * 17000})
+    with pytest.raises(PlanValidationError, match="JSON object"):
+        PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, input_parameters=["not", "an", "object"])
+
+
+def test_structured_inputs_reject_credentials_and_nested_non_string_keys():
+    with pytest.raises(PlanValidationError, match="credential fields"):
+        PlanStep(
+            "x", "capability", "objective", RiskClass.READ_ONLY,
+            input_parameters={"settings": {"api_key": "do-not-store"}},
+        )
+    with pytest.raises(PlanValidationError, match="credential fields"):
+        PlanStep(
+            "x", "capability", "objective", RiskClass.READ_ONLY,
+            input_parameters={"settings": {1: "not a JSON object key"}},
+        )
