@@ -59,16 +59,17 @@ def test_owner_can_record_and_consume_exact_approval_once(tmp_path, monkeypatch)
     assert created.status_code == 201
     assert created.json()["execution_enabled"] is False
     reference = created.json()["reference"]
+    consume_payload = {key: value for key, value in approval_payload().items() if key != "expires_in_seconds"}
     consumed = client.post(
         "/professor/owner-approvals/consume",
-        json={**approval_payload(), "reference": reference},
+        json={**consume_payload, "reference": reference},
     )
     assert consumed.status_code == 200, consumed.json()
     assert consumed.json()["status"] == "approval_consumed"
     assert consumed.json()["execution_enabled"] is False
     replay = client.post(
         "/professor/owner-approvals/consume",
-        json={**approval_payload(), "reference": reference},
+        json={**consume_payload, "reference": reference},
     )
     assert replay.status_code == 409
 
@@ -101,7 +102,7 @@ def test_changed_parameters_cannot_consume_approval(tmp_path, monkeypatch):
     created = client.post("/professor/owner-approvals", json=approval_payload())
     reference = created.json()["reference"]
     changed = {
-        **approval_payload(),
+        **{key: value for key, value in approval_payload().items() if key != "expires_in_seconds"},
         "reference": reference,
         "parameters": {"base": "release", "head": "atlas/change", "draft": True},
     }
