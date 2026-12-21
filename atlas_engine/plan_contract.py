@@ -115,7 +115,7 @@ class PlanStep:
             raise PlanValidationError("input_parameters must be a JSON object with string keys.")
         try:
             encoded_parameters = json.dumps(
-                dict(self.input_parameters), ensure_ascii=False,
+                thaw_json(self.input_parameters), ensure_ascii=False,
                 sort_keys=True, separators=(",", ":"), allow_nan=False,
             )
             if len(encoded_parameters.encode("utf-8")) > MAX_STEP_INPUT_BYTES:
@@ -124,6 +124,7 @@ class PlanStep:
         except (TypeError, ValueError, RecursionError):
             raise PlanValidationError("input_parameters must contain only finite JSON-compatible values.") from None
         object.__setattr__(self, "input_parameters", freeze_json(detached_parameters))
+
 
 @dataclass(frozen=True)
 class ProfessorPlan:
