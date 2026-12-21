@@ -11,6 +11,7 @@ def _capability(name="research.lookup", risk="read_only", scopes=()):
         name=name, version="1", risk_class=risk,
         input_schema=schema, output_schema=schema,
         required_scopes=tuple(scopes),
+        approval_required=risk in {"external_write", "privileged"},
     )
 
 
