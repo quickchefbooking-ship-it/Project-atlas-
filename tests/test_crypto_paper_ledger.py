@@ -133,3 +133,20 @@ def test_rejects_invalid_provenance_and_non_monotonic_candles():
 def test_unknown_run_returns_none():
     db = setup_db()
     assert get_paper_backtest(db, "missing") is None
+
+
+def test_rejects_equity_or_return_metrics_that_do_not_reconcile():
+    db = setup_db()
+    result = sample_result()
+    invalid = BacktestResult(
+        initial_cash=result.initial_cash, final_equity=1_500,
+        total_return_fraction=result.total_return_fraction,
+        max_drawdown_fraction=result.max_drawdown_fraction,
+        trade_count=result.trade_count, winning_trades=result.winning_trades,
+        losing_trades=result.losing_trades, win_rate_fraction=result.win_rate_fraction,
+        gross_pnl=result.gross_pnl, fees_paid=result.fees_paid, net_pnl=result.net_pnl,
+        trades=result.trades, equity_curve=result.equity_curve,
+    )
+    with pytest.raises(PaperLedgerError, match="do not reconcile"):
+        record(db, result=invalid)
+    assert db.execute("SELECT COUNT(*) FROM atlas_paper_backtest_runs").fetchone()[0] == 0
