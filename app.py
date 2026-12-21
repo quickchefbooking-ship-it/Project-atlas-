@@ -38,7 +38,7 @@ from atlas_engine.tenant_plan_execution import router as tenant_plan_execution_r
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, initialize_tenant_plan_schema
 from atlas_engine.tenant_step_execution_repository import TenantStepExecutionRepository, TenantStepNotFound, initialize_tenant_step_schema
 from atlas_engine.tenant_orchestration_service import TenantProfessorOrchestrationService
-from atlas_engine.plan_contract import PlanStep, ProfessorPlan, RiskClass, PlanValidationError
+from atlas_engine.plan_contract import PlanStep, ProfessorPlan, RiskClass, PlanValidationError, thaw_json
 from atlas_engine.tenant_plan_lifecycle import router as tenant_plan_lifecycle_router
 from atlas_engine.conversation_service import ConversationService
 from atlas_engine.openai_compatible_provider import (
@@ -185,6 +185,7 @@ class TenantPlanStepInput(BaseModel):
     timeout_seconds: int = Field(default=30, ge=1, le=900)
     resource_budget: int = Field(default=1, ge=1, le=100)
     capability_version: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    input_parameters: dict[str, Any] = Field(default_factory=dict)
 
 
 class TenantPlanCreateInput(BaseModel):
@@ -546,6 +547,7 @@ def create_tenant_professor_plan(
                     timeout_seconds=item.timeout_seconds,
                     resource_budget=item.resource_budget,
                     capability_version=item.capability_version,
+                    input_parameters=item.input_parameters,
                 )
                 for item in payload.steps
             ),
@@ -615,6 +617,7 @@ def inspect_tenant_professor_plan(
                         "step_id": item.step_id,
                         "capability": item.capability,
                         "capability_version": item.capability_version,
+                        "input_parameters": thaw_json(item.input_parameters),
                         "readiness": item.readiness.value,
                         "reasons": list(item.reasons),
                     }
