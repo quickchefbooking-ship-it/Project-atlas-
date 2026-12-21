@@ -42,9 +42,9 @@ def instrument_response():
     return {
         "code": 0,
         "result": {"data": [
-            {"symbol": "BTC_USDT", "inst_type": "CCY_PAIR", "base_ccy": "BTC", "quote_ccy": "USDT", "tradable": True},
+            {"symbol": "BTC_USDT", "inst_type": "CCY_PAIR", "product_type": "DIGITAL_CURRENCIES", "base_ccy": "BTC", "quote_ccy": "USDT", "tradable": True},
             {"symbol": "BTCUSD-PERP", "inst_type": "PERPETUAL_SWAP", "base_ccy": "BTC", "quote_ccy": "USD", "tradable": True},
-            {"symbol": "ETH_USDT", "inst_type": "CCY_PAIR", "base_ccy": "ETH", "quote_ccy": "USDT", "tradable": False},
+            {"symbol": "ETH_USDT", "inst_type": "CCY_PAIR", "product_type": "DIGITAL_CURRENCIES", "base_ccy": "ETH", "quote_ccy": "USDT", "tradable": False},
         ]}
     }
 
