@@ -105,7 +105,7 @@ def create_owner_approval_reference(
         raise OwnerApprovalError("Action parameters exceed the 16 KiB limit.")
 
     owner_fingerprint = hashlib.sha256(
-        (principal.issuer + "\\0" + principal.subject).encode("utf-8")
+        (principal.issuer + "\0" + principal.subject).encode("utf-8")
     ).hexdigest()
     bound_request = {
         "schema": "professor-owner-approval-v1",
