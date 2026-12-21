@@ -121,7 +121,10 @@ class CapabilityRuntime:
             raise CapabilityExecutionError("Capability is not installed.")
         if step.input_parameters:
             payload = thaw_json(step.input_parameters)
-            definition.validate_input(payload)
+            try:
+                definition.validate_input(payload)
+            except ValueError as exc:
+                raise CapabilityExecutionError("Structured capability input failed schema validation.") from exc
             return payload
         return self.input_for_objective(
             step.capability, version, step.objective,
