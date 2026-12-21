@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
-from .tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound
+from .tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, TenantPlanConflict
 from .tenant_plan_approval import (
     consume_approval_and_approve_plan,
     tenant_plan_approval_binding,
@@ -212,8 +212,10 @@ def approve_tenant_plan(
         }
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Tenant plan approval denied.") from None
-    except ApprovalLedgerConflict as exc:
+    except (ApprovalLedgerConflict, TenantPlanConflict) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    except TenantPlanNotFound:
+        raise HTTPException(status_code=404, detail="Plan was not found.") from None
     except ApprovalLedgerError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
