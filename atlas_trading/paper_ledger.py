@@ -147,16 +147,37 @@ def record_paper_backtest(
     ):
         raise PaperLedgerError("Backtest summary does not reconcile to its trade rows.")
 
+    initial_cash = _finite(result.initial_cash, "initial_cash")
+    final_equity = _finite(result.final_equity, "final_equity")
+    total_return = _finite(result.total_return_fraction, "total_return_fraction")
+    max_drawdown = _finite(result.max_drawdown_fraction, "max_drawdown_fraction")
+    win_rate = _finite(result.win_rate_fraction, "win_rate_fraction")
+    if initial_cash <= 0 or final_equity <= 0:
+        raise PaperLedgerError("Backtest cash and final equity must be positive.")
+    if not 0 <= max_drawdown <= 1 or not 0 <= win_rate <= 1:
+        raise PaperLedgerError("Drawdown and win rate must be fractions between zero and one.")
+    expected_wins = sum(trade.net_pnl > 0 for trade in result.trades)
+    expected_losses = sum(trade.net_pnl < 0 for trade in result.trades)
+    expected_win_rate = expected_wins / result.trade_count if result.trade_count else 0.0
+    if (
+        result.winning_trades != expected_wins
+        or result.losing_trades != expected_losses
+        or not math.isclose(win_rate, expected_win_rate, rel_tol=1e-9, abs_tol=1e-8)
+        or not math.isclose(final_equity, initial_cash + net, rel_tol=1e-9, abs_tol=1e-7)
+        or not math.isclose(total_return, (final_equity - initial_cash) / initial_cash, rel_tol=1e-9, abs_tol=1e-8)
+    ):
+        raise PaperLedgerError("Backtest equity and performance metrics do not reconcile.")
+
     config_json = json.dumps(asdict(config), sort_keys=True, separators=(",", ":"), allow_nan=False)
     result_payload = {
-        "initial_cash": _finite(result.initial_cash, "initial_cash"),
-        "final_equity": _finite(result.final_equity, "final_equity"),
-        "total_return_fraction": _finite(result.total_return_fraction, "total_return_fraction"),
-        "max_drawdown_fraction": _finite(result.max_drawdown_fraction, "max_drawdown_fraction"),
+        "initial_cash": initial_cash,
+        "final_equity": final_equity,
+        "total_return_fraction": total_return,
+        "max_drawdown_fraction": max_drawdown,
         "trade_count": result.trade_count,
         "winning_trades": result.winning_trades,
         "losing_trades": result.losing_trades,
-        "win_rate_fraction": _finite(result.win_rate_fraction, "win_rate_fraction"),
+        "win_rate_fraction": win_rate,
         "gross_pnl": _finite(result.gross_pnl, "gross_pnl"),
         "fees_paid": _finite(result.fees_paid, "fees_paid"),
         "net_pnl": _finite(result.net_pnl, "net_pnl"),
