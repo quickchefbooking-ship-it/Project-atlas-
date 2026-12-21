@@ -48,8 +48,8 @@ def _principal(scopes=frozenset({"finance:access"}), tenant_id="org-a"):
 def test_default_registry_contains_the_planned_independent_departments():
     registry = build_default_department_registry(_capabilities())
     assert [item.module_id for item in registry.list_definitions()] == [
-        "customer-operations", "finance", "hospitality", "hr", "legal", "media",
-        "professor", "trading", "velvet"
+        "customer-operations", "cybersecurity", "finance", "hospitality", "hr", "legal", "media",
+        "professor", "research", "technology", "trading", "velvet"
     ]
     assert registry.get("finance").lifecycle_state == "planned"
     assert registry.get("velvet").data_classification == "adult_sensitive"
