@@ -12,13 +12,14 @@ def capability(
     required_scopes=(),
     side_effects=False,
     approval_required=False,
+    input_schema=None,
 ):
     schema = {"type": "object", "properties": {}, "additionalProperties": False}
     return CapabilityDefinition(
         name=name,
         version=version,
         risk_class=risk_class,
-        input_schema=schema,
+        input_schema=input_schema or schema,
         output_schema=schema,
         required_scopes=tuple(required_scopes),
         side_effects=side_effects,
@@ -155,3 +156,48 @@ def test_plan_can_pin_an_exact_capability_version():
     result = preview_plan(item, registry)
     assert result.steps[0].readiness is StepReadiness.STRUCTURALLY_READY
     assert result.steps[0].capability_version == "2"
+
+
+def test_structured_capability_inputs_are_schema_validated_in_preview():
+    schema = {
+        "type": "object",
+        "properties": {
+            "instrument_name": {"type": "string", "minLength": 1},
+            "count": {"type": "integer", "minimum": 2, "maximum": 500},
+        },
+        "required": ["instrument_name", "count"],
+        "additionalProperties": False,
+    }
+    registry = CapabilityRegistry([capability(name="trading.market_data.fetch", input_schema=schema)])
+    valid = plan([
+        PlanStep(
+            "fetch", "trading.market_data.fetch", "Fetch historical data", RiskClass.READ_ONLY,
+            input_parameters={"instrument_name": "BTC_USD", "count": 250},
+        ),
+    ]).mark_ready()
+    assert preview_plan(valid, registry).steps[0].readiness is StepReadiness.STRUCTURALLY_READY
+
+    invalid = plan([
+        PlanStep(
+            "fetch", "trading.market_data.fetch", "Fetch historical data", RiskClass.READ_ONLY,
+            input_parameters={"instrument_name": "BTC_USD", "count": "250"},
+        ),
+    ]).mark_ready()
+    assert preview_plan(invalid, registry).steps[0].readiness is StepReadiness.BLOCKED_INPUT_MISMATCH
+
+
+def test_capability_requiring_multiple_fields_cannot_use_free_text_objective_mapping():
+    schema = {
+        "type": "object",
+        "properties": {
+            "instrument_name": {"type": "string"},
+            "count": {"type": "integer"},
+        },
+        "required": ["instrument_name", "count"],
+        "additionalProperties": False,
+    }
+    registry = CapabilityRegistry([capability(name="trading.market_data.fetch", input_schema=schema)])
+    item = plan([
+        PlanStep("fetch", "trading.market_data.fetch", "Fetch BTC candles", RiskClass.READ_ONLY),
+    ]).mark_ready()
+    assert preview_plan(item, registry).steps[0].readiness is StepReadiness.BLOCKED_INPUT_MISMATCH
