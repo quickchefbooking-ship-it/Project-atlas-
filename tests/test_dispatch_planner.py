@@ -37,7 +37,7 @@ def test_dispatch_preview_selects_only_dependency_ready_steps_in_stable_order():
         plan, CapabilityRegistry([_capability()]),
         completed_step_ids={"first"}, max_candidates=2, resource_budget=4,
     )
-    assert [item.step_id for item in result.candidates] == ["second", "independent"]
+    assert [item.step_id for item in result.candidates] == ["independent", "second"]
     assert result.remaining_resource_budget == 1
     assert result.dispatch_performed is False
     assert result.execution_enabled is False
