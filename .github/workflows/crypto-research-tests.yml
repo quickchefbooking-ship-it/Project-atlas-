@@ -24,6 +24,7 @@ on:
       - "tests/test_crypto_com_market_data.py"
       - "tests/test_crypto_paper_backtest.py"
       - "tests/test_crypto_paper_ledger.py"
+      - "tests/test_crypto_paper_runner.py"
       - "docs/trading/**"
       - ".github/workflows/crypto-research-tests.yml"
       - "requirements.txt"
