@@ -24,7 +24,7 @@ _SECRET_PARAMETER_KEYS = frozenset({
 })
 
 
-def _contains_secret_parameter_key(value: Any) -> bool:
+def _contains_forbidden_parameter_key(value: Any) -> bool:
     if isinstance(value, Mapping):
         for key, item in value.items():
             normalized = key.strip().lower().replace("-", "_").replace(" ", "_") if isinstance(key, str) else ""
@@ -134,7 +134,7 @@ class PlanStep:
         ):
             raise PlanValidationError("input_parameters must be a JSON object with string keys.")
         if _contains_secret_parameter_key(self.input_parameters):
-            raise PlanValidationError("Credentials and secret-like fields cannot be stored in plan parameters.")
+            raise PlanValidationError("Plan parameter keys must be strings and cannot contain credential fields.")
         try:
             encoded_parameters = json.dumps(
                 thaw_json(self.input_parameters), ensure_ascii=False,
