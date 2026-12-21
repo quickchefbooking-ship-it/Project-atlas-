@@ -12,10 +12,12 @@ on:
       - "app.py"
       - "tests/test_professor_owner_approval_api.py"
       - "atlas_engine/tenant_plan_approval.py"
+      - "atlas_engine/tenant_plan_lifecycle.py"
       - "atlas_engine/tenant_plan_repository.py"
       - "atlas_engine/plan_contract.py"
       - "atlas_engine/plan_repository.py"
       - "tests/test_tenant_plan_approval.py"
+      - "tests/test_tenant_plan_lifecycle.py"
       - ".github/workflows/professor-owner-approval-tests.yml"
       - "requirements.txt"
   push:
@@ -44,4 +46,4 @@ jobs:
       - name: Install project test dependencies
         run: python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Run owner approval reference tests
-        run: python -m pytest -q tests/test_professor_owner_approval.py tests/test_professor_approval_ledger.py tests/test_professor_owner_approval_api.py tests/test_tenant_plan_approval.py
+        run: python -m pytest -q tests/test_professor_owner_approval.py tests/test_professor_approval_ledger.py tests/test_professor_owner_approval_api.py tests/test_tenant_plan_approval.py tests/test_tenant_plan_lifecycle.py
