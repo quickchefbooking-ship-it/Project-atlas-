@@ -14,7 +14,12 @@ from pydantic import BaseModel, Field
 
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
-from .plan_contract import PlanState\nfrom .tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound\nfrom .tenant_plan_approval import (\n    consume_approval_and_approve_plan,\n    tenant_plan_approval_binding,\n)\nfrom .professor_approval_ledger import (
+from .tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound
+from .tenant_plan_approval import (
+    consume_approval_and_approve_plan,
+    tenant_plan_approval_binding,
+)
+from .professor_approval_ledger import (
     ApprovalLedgerConflict,
     ApprovalLedgerError,
     TenantOwnerApprovalLedger,
@@ -23,7 +28,12 @@ from .plan_contract import PlanState\nfrom .tenant_plan_repository import Tenant
 router = APIRouter()
 
 
-class TenantPlanApprovalInput(BaseModel):\n    model_config = {"extra": "forbid"}\n    reference: str = Field(min_length=40, max_length=128)\n\n\nclass OwnerApprovalCreateInput(BaseModel):
+class TenantPlanApprovalInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    reference: str = Field(min_length=40, max_length=128)
+
+
+class OwnerApprovalCreateInput(BaseModel):
     model_config = {"extra": "forbid"}
     action_id: str = Field(min_length=2, max_length=128, pattern=r"^[a-z][a-z0-9_.:-]{1,127}$")
     action_version: int = Field(ge=1, strict=True)
