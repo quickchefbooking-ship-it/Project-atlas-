@@ -11,8 +11,8 @@ import json
 import math
 from typing import Any
 from urllib.error import URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .research import Candle
 
@@ -74,10 +74,22 @@ def _decode_response(raw: bytes) -> dict[str, Any]:
     return payload
 
 
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Public market-data requests must never follow server-controlled
+        # redirects to an unreviewed host or private network destination.
+        return None
+
+
+def _open_request(request: Request, *, timeout_seconds: float):
+    opener = build_opener(_RejectRedirects)
+    return opener.open(request, timeout=timeout_seconds)
+
+
 def _get_json(url: str, *, timeout_seconds: float = 8.0) -> dict[str, Any]:
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "AtlasOnePro-Research/1.0"})
     try:
-        with urlopen(request, timeout=timeout_seconds) as response:
+        with _open_request(request, timeout_seconds=timeout_seconds) as response:
             status = getattr(response, "status", 200)
             if status != 200:
                 raise MarketDataError(f"Market-data HTTP status {status}.")
@@ -91,8 +103,16 @@ class CryptoComExchangePublicMarketData:
     """Read-only public market-data adapter for confirmed Crypto.com SPOT pairs."""
 
     def __init__(self, *, base_url: str = DEFAULT_BASE_URL, timeout_seconds: float = 8.0):
-        if not isinstance(base_url, str) or not base_url.startswith("https://"):
-            raise ValueError("base_url must use HTTPS.")
+        parsed_base = urlparse(base_url) if isinstance(base_url, str) else None
+        if (
+            parsed_base is None
+            or parsed_base.scheme != "https"
+            or parsed_base.hostname != "api.crypto.com"
+            or parsed_base.path.rstrip("/") != "/exchange/v1"
+            or parsed_base.query
+            or parsed_base.fragment
+        ):
+            raise ValueError("base_url must be the allow-listed Crypto.com Exchange HTTPS API base URL.")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds) or not 1 <= timeout_seconds <= 20:
             raise ValueError("timeout_seconds must be between 1 and 20.")
         self.base_url = base_url.rstrip("/")
