@@ -8,6 +8,7 @@ from atlas_engine.plan_repository import (
     PlanNotFound,
     PlanRepository,
     PlanStateConflict,
+    _decode_plan,
 )
 
 
@@ -220,3 +221,21 @@ def test_structured_step_parameters_round_trip_and_remain_in_plan(repository):
         original.plan_id, expected_state=PlanState.DRAFT, new_state=PlanState.READY
     )
     assert ready.steps[0].input_parameters["count"] == 250
+
+
+def test_legacy_plan_json_without_input_parameters_remains_readable():
+    legacy = {
+        "plan_id": "legacy-plan",
+        "objective": "Read an old plan",
+        "acceptance_criteria": ["Preserve compatibility"],
+        "state": "draft",
+        "steps": [{
+            "step_id": "step-1", "capability": "knowledge.search",
+            "objective": "Search", "risk": "read_only", "depends_on": [],
+            "required_scopes": [], "expected_output": "", "timeout_seconds": 30,
+            "resource_budget": 1,
+        }],
+    }
+    import json
+    restored = _decode_plan(json.dumps(legacy))
+    assert dict(restored.steps[0].input_parameters) == {}
