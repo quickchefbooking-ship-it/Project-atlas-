@@ -1,8 +1,8 @@
 # Crypto.com Read-only Integration — Verification Addendum
 
-**Updated:** 20 December 2026  
+**Updated:** 21 December 2026  
 **Applies to:** PR #145, branch `professor/trading-arm-handover-crypto-readonly-2026-12-18`  
-**Purpose:** Supersedes earlier draft status wording where it says the upstream source review or CI verification has not yet been completed.
+**Purpose:** Record verified source review, adapter/runner controls and CI evidence. This document distinguishes local test evidence from production readiness.
 
 ## Verified source review
 
@@ -15,32 +15,37 @@ The initial Professor adapter allowlist is limited to these five operations:
 - One validated token balance.
 - Coin discovery search with internally serialized, fixed query parameters.
 
-The source review identified the approved balance and coin-search command paths as GET-based. The account key-revocation command is excluded; it is a POST. All trading, quote, withdrawal, transfer, deposit-email, key-administration and unrecognised commands remain prohibited.
+The approved balance and coin-search command paths are GET-based. The account key-revocation command is excluded; it is a POST. All trading, quote, withdrawal, transfer, deposit-email, key-administration and unrecognised commands remain prohibited.
 
 ## Verified implementation and CI evidence
 
-At commit `1f29f49eb949d93424ee28c300fae968fbda1b8f` (boundary-only test milestone):
-- The adapter is disabled by default.
-- The public operation enum is a closed five-operation allowlist.
-- Unsupported balance scopes and malformed symbols/search inputs are rejected.
-- Trading, withdrawal, transfer and key-revocation methods are denied without calling the runner.
-- Malformed runner responses fail closed.
-- Runner exceptions are sanitized.
-- A GitHub Actions workflow completed successfully on 20 December 2026.
-- Exact workflow run: `50502968526`.
-- Exact job: `155830177285`.
-- Test result from the job log: **17 passed in 0.08s**.
+The adapter and concrete subprocess runner are implemented in the PR branch:
+- Adapter disabled by default, with a closed five-operation allowlist.
+- Unsupported scopes, malformed symbols and invalid search input rejected.
+- Trading, withdrawal, transfer and key-revocation methods denied without invoking the runner.
+- Fixed command/argument mapping; no shell execution (`shell=False`).
+- Exact upstream commit pin and SHA-256 manifest verification for the two permitted scripts.
+- Secrets retrieved only through an injected `SecretStore` interface; no credentials committed.
+- Bounded process timeout and output, strict UTF-8/JSON/envelope validation, sanitized errors.
+- Credential strings found in command output are rejected.
 
-This CI run validates the Python boundary and mocked runner behaviour only. It does not install the upstream skill, invoke Crypto.com, validate API credentials, or prove a live read-only round-trip.
+CI evidence:
+- Boundary-only run `50502968526`: **17 passed in 0.08s**.
+- Expanded runner run `50692824233`, job `156423780635`: **26 passed in 0.28s**.
+- Latest run `50692920174`, job `156424092238`, on PR head `92c5d5f66d921ef53e104e1176523ea962abfa62`: **27 passed in 0.33s**.
+- Latest run completed successfully on 21 December 2026 (UTC).
 
-## Still outstanding
+These are CI tests using local fixture scripts and a fake secret store. They do not install the upstream skill, invoke Crypto.com, validate real API credentials, or prove a live read-only round-trip.
 
-1. Implement and review the concrete runtime runner with fixed command-to-argument mapping, `shell=False`, immutable upstream path verification, minimal environment, secret-store retrieval, timeout/output limits and strict JSON parsing.
-2. Add subprocess-level tests proving every unapproved command is rejected before process creation and that secrets cannot leak through output or exceptions.
-3. Confirm the actual deployment runtime and available secure secret manager. No credential may be placed in GitHub source, commits, PR text, chat or logs.
-4. Install the pinned skill only in that approved runtime, then perform a controlled read-only round-trip after separate owner approval.
-5. Update the handover/security-review status tables after each verified milestone.
+## Remaining production-readiness work
+
+1. Identify and approve the actual Professor backend runtime and deployment target.
+2. Install the pinned skill at the reviewed commit in that runtime; confirm the TypeScript runner executable is preinstalled.
+3. Generate and independently verify SHA-256 hashes for `scripts/account.ts` and `scripts/coins.ts` from that exact installation, then configure the manifest.
+4. Implement the production `SecretStore` against the runtime's real secret manager. Never place credentials in GitHub source, commits, PR text, chat or logs.
+5. Wire the adapter into the backend with tenant isolation, provider provenance, freshness/staleness, rate limits and redacted audit logs.
+6. Run integration and failure-mode tests. Only then, and after separate owner approval, perform a controlled read-only Crypto.com round-trip.
 
 ## Current safety status
 
-No Crypto.com credential is configured by this work. No connection, order, trade, deposit, withdrawal, transfer, key revocation, merge or deployment has occurred. PR #145 remains draft and unmerged. The owner remains the sole approval authority.
+No Crypto.com credential is configured by this work. No live connection, order, trade, deposit, withdrawal, transfer, key revocation, merge or deployment has occurred. PR #145 remains draft and unmerged. The adapter remains disabled by default. The owner remains the sole approval authority.
