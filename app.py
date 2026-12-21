@@ -481,9 +481,12 @@ def identity_login_readiness():
         ("GET", "/identity/callback"),
         ("POST", "/identity/logout"),
     )
+    # FastAPI versions differ in how included-router routes are exposed
+    # before startup. Inspect both the application and the source router so
+    # readiness reflects routes that are actually registered for inclusion.
     registered_routes = {
         (method, getattr(route, "path", None))
-        for route in app.routes
+        for route in (*app.routes, *oidc_browser_router.routes)
         for method in (getattr(route, "methods", None) or ())
     }
     missing_routes = [
