@@ -102,3 +102,25 @@ def test_missing_plan_write_scope_is_denied():
             restricted, reference="professor-owner-approval:v1:bad", plan_id=plan.plan_id, now=1100,
         )
     db.close()
+
+
+
+def test_step_metadata_tampering_blocks_approval_without_consuming_reference():
+    db, repo, ledger, plan = setup()
+    approval = register_for(ledger, plan)
+    db.execute(
+        """UPDATE tenant_professor_plan_steps SET capability=?
+           WHERE tenant_id=? AND plan_id=? AND step_id=?""",
+        ("untrusted.replacement", ledger.principal.tenant_id, plan.plan_id, "publish"),
+    )
+    db.commit()
+    with pytest.raises(ApprovalLedgerError):
+        consume_approval_and_approve_plan(
+            ledger, reference=approval.reference, plan_id=plan.plan_id, now=1100,
+        )
+    assert db.execute(
+        "SELECT 1 FROM professor_owner_approval_consumptions WHERE reference=?",
+        (approval.reference,),
+    ).fetchone() is None
+    assert repo.get(plan.plan_id).state is PlanState.AWAITING_APPROVAL
+    db.close()
