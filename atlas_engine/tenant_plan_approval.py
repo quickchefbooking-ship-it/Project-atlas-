@@ -13,6 +13,7 @@ from typing import Any
 from .identity_policy import AuthorizationDenied, authorize_tenant_resource
 from .plan_contract import PlanState, ProfessorPlan
 from .plan_repository import _decode_plan, _encode_plan
+from .tenant_plan_repository import TenantPlanConflict, TenantPlanNotFound
 from .professor_approval_ledger import (
     ApprovalLedgerConflict,
     ApprovalLedgerError,
@@ -68,10 +69,10 @@ def consume_approval_and_approve_plan(
             (principal.tenant_id, plan_id),
         ).fetchone()
         if plan_row is None:
-            raise ApprovalLedgerError("Plan was not found.")
+            raise TenantPlanNotFound("Plan was not found.")
         current = _decode_plan(plan_row["plan_json"])
         if current.state is not PlanState.AWAITING_APPROVAL or not current.requires_human_approval:
-            raise ApprovalLedgerError("Plan is not awaiting human approval.")
+            raise TenantPlanConflict("Plan is not awaiting human approval.")
         binding = tenant_plan_approval_binding(current, principal.tenant_id)
         parameters_json = json.dumps(
             binding["parameters"], ensure_ascii=False, sort_keys=True,
