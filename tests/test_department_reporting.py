@@ -50,6 +50,7 @@ def test_department_reports_are_persisted_and_linked_to_the_correct_boss():
     assert saved["progress_percent"] == 40
     assert saved["evidence_refs"] == ["https://example.org/source-a"]
     assert repo.list_for_delegation(delegation["delegation_id"])[0]["report_id"] == saved["report_id"]
+    assert repo.list_recent()[0]["report_id"] == saved["report_id"]
 
 
 def test_department_report_cannot_reference_another_tenant_delegation():
