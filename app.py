@@ -43,6 +43,7 @@ from atlas_engine.department_leadership import build_default_department_boss_reg
 from atlas_engine.professor_department_api import router as professor_department_router
 from atlas_engine.professor_delegation_api import router as professor_delegation_router
 from atlas_engine.tenant_department_delegations import initialize_department_delegation_schema
+from atlas_engine.department_reporting import initialize_department_report_schema
 from atlas_engine.tenant_plan_execution import router as tenant_plan_execution_router
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, initialize_tenant_plan_schema
 from atlas_engine.tenant_step_execution_repository import TenantStepExecutionRepository, TenantStepNotFound, initialize_tenant_step_schema
@@ -258,6 +259,7 @@ def _initialize_tenant_data_store() -> Optional[str]:
         initialize_tenant_lesson_review_schema(connection)
         initialize_tenant_memory_schema(connection)
         initialize_department_delegation_schema(connection)
+        initialize_department_report_schema(connection)
         connection.commit()
     finally:
         connection.close()
