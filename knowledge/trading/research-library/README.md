@@ -22,7 +22,7 @@
 - **Useful methods to investigate:** stationarity checks; spread construction; signal half-life; entry/exit thresholds; transaction-cost-aware returns.
 - **Implementation hypotheses:** mean-reversion strategies should be disabled when their stationarity or regime assumptions fail; thresholds must be selected on training data and evaluated out of sample.
 - **Limitations:** examples and parameters in a book are not current crypto signals; costs and market structure differ across venues.
-- **Source:** Wiley, ISBN 978-1-118-46014-51 (verify edition/ISBN before automated citation).
+- **Source:** Wiley, ISBN 978-1-118-46014-3 (verify edition before automated citation).
 
 ### R003 — John J. Murphy, *Technical Analysis of the Financial Markets* (1999)
 
