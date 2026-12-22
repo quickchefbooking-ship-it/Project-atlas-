@@ -213,6 +213,35 @@ def create_department_report(
             connection.close()
 
 
+@router.get("/professor/reports")
+def list_recent_department_reports(
+    request: Request,
+    limit: int = 100,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    """Return a bounded, tenant-scoped feed for the Professor command dashboard."""
+    connection = None
+    try:
+        connection, _ = _repository(request, principal)
+        reports = TenantDepartmentReportRepository(connection, principal)
+        records = reports.list_recent(limit=limit)
+        return {
+            "reports": list(records),
+            "count": len(records),
+            "execution_enabled": False,
+            "external_actions_enabled": False,
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Department report access denied.") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Department report storage is temporarily unavailable.") from None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 @router.get("/professor/delegations/{delegation_id}/reports")
 def list_department_reports(
     delegation_id: str,
