@@ -137,7 +137,6 @@ async def lifespan(app: FastAPI):
         app.state.tenant_data_path = _initialize_tenant_data_store()
     except Exception:
         app.state.tenant_data_path = None
-app.state.tenant_enabled_department_ids = {}
         logger.error("Tenant plan storage initialization failed; tenant plan routes remain disabled")
     try:
         initiator, callback = build_oidc_browser_login_services(
@@ -179,6 +178,7 @@ app.state.tenant_enabled_department_ids = {}
 app = FastAPI(title="AtlasOnePro — Professor Core", lifespan=lifespan)
 app.state.identity_service = None
 app.state.tenant_data_path = None
+app.state.tenant_enabled_department_ids = {}
 app.state.capability_execution_enabled = _capability_execution_enabled_from_environment()
 app.state.tenant_capability_runtime = build_default_capability_runtime()
 app.state.tenant_capability_registry = app.state.tenant_capability_runtime.registry
