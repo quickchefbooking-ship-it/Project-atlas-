@@ -150,6 +150,18 @@ class TenantDepartmentReportRepository:
             result[field] = json.loads(result.pop(column))
         return result
 
+    def list_recent(self, *, limit: int = 100) -> tuple[dict[str, Any], ...]:
+        tenant_id = self.principal.tenant_id
+        authorize_tenant_resource(self.principal, tenant_id, ("professor:chat",))
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
+            raise ValueError("limit must be between 1 and 200.")
+        rows = self.db.execute("""
+          SELECT report_id FROM tenant_department_reports
+          WHERE tenant_id=?
+          ORDER BY created_at DESC,report_id DESC LIMIT ?
+        """, (tenant_id, limit)).fetchall()
+        return tuple(self.get(row["report_id"]) for row in rows)
+
     def list_for_delegation(self, delegation_id: str, *, limit: int = 50) -> tuple[dict[str, Any], ...]:
         tenant_id = self.principal.tenant_id
         authorize_tenant_resource(self.principal, tenant_id, ("professor:chat",))
