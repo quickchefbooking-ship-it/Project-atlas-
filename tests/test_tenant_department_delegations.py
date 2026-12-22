@@ -242,3 +242,40 @@ def test_department_report_api_records_immutable_progress(tmp_path):
     listed = client.get(f"/professor/delegations/{saved['delegation_id']}/reports")
     assert listed.status_code == 200
     assert listed.json()["count"] == 1
+
+
+
+def test_recent_department_report_feed_is_tenant_scoped_and_bounded(tmp_path):
+    db_path = str(tmp_path / "recent-report-feed.sqlite")
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    repo = TenantDepartmentDelegationRepository(db, principal())
+    order = make_bosses().delegate(
+        principal=principal(), enabled_department_ids=("trading",),
+        department_id="trading", task="Review BTC market structure",
+        desired_outcome="Produce a sourced paper-trading research note",
+        priority="normal", work_type="market-research",
+    )
+    saved = repo.create(order)
+    from atlas_engine.department_reporting import (
+        DepartmentProgressReport, TenantDepartmentReportRepository,
+    )
+    reports = TenantDepartmentReportRepository(db, principal())
+    reports.create(DepartmentProgressReport(
+        delegation_id=saved["delegation_id"], state="in_progress",
+        progress_percent=20, summary="Initial review complete.",
+    ))
+    db.close()
+
+    app = FastAPI()
+    app.state.tenant_data_path = db_path
+    app.state.department_boss_registry = make_bosses()
+    app.state.tenant_enabled_department_ids = {"tenant-a": ("trading",)}
+    app.dependency_overrides[require_verified_principal] = lambda: principal()
+    app.include_router(router)
+    response = TestClient(app).get("/professor/reports?limit=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["reports"][0]["delegation_id"] == saved["delegation_id"]
+    assert body["execution_enabled"] is False
