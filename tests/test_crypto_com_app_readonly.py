@@ -34,7 +34,7 @@ def test_client_signs_allowlisted_get_and_returns_json(monkeypatch):
         captured["timeout"] = timeout
         return Response()
 
-    monkeypatch.setattr("atlas_trading.crypto_com_app_readonly.urlopen", fake_urlopen)
+    class Opener:\n        def open(self, request, timeout): return fake_urlopen(request, timeout)\n    monkeypatch.setattr("atlas_trading.crypto_com_app_readonly.build_opener", lambda *a, **k: Opener())
     client = CryptoComAppReadOnlyClient("key", "secret", clock=lambda: 1234)
     result = client.portfolio()
 
@@ -67,7 +67,7 @@ def test_client_rejects_api_error_payload(monkeypatch):
         def __exit__(self, *args): return False
         def read(self, size): return b'{"ok":false,"error":"denied","error_message":"not authorised"}'
 
-    monkeypatch.setattr("atlas_trading.crypto_com_app_readonly.urlopen", lambda *a, **k: Response())
+    class Opener:\n        def open(self, *a, **k): return Response()\n    monkeypatch.setattr("atlas_trading.crypto_com_app_readonly.build_opener", lambda *a, **k: Opener())
     client = CryptoComAppReadOnlyClient("key", "secret")
     with pytest.raises(CryptoComAgentKeyError):
         client.portfolio()
