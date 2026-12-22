@@ -1,38 +1,51 @@
 # Crypto.com App Agent Key — read-only connector
 
-This connector is for the **Crypto.com App Agent Key API** at `https://wapi.crypto.com`. It is not the Crypto.com Exchange public market-data adapter used by the paper-trading workflow.
+This connector is for the Crypto.com App Agent Key API, separate from Crypto.com Exchange public market data.
+
+## Official contract
+
+The implementation follows the official Crypto.com Agent Key materials:
+
+- https://github.com/crypto-com/crypto-agent-trading/tree/main/crypto-com-app
+- https://github.com/crypto-com/crypto-agent-trading/blob/main/crypto-com-app/scripts/lib/api.ts
+- https://github.com/crypto-com/crypto-agent-trading/blob/main/crypto-com-app/scripts/account.ts
+- https://help.crypto.com/en/articles/13843786-api-key-management
+
+Confirmed integration details include the fixed host `https://wapi.crypto.com`, server environment variables `CDC_API_KEY` and `CDC_API_SECRET`, Base64 HMAC-SHA256 signing, and the `ok: true` success envelope.
 
 ## Credentials
 
-Set `CDC_API_KEY` and `CDC_API_SECRET` as server-side Replit Secrets (or equivalent environment secrets). Never paste them into chat, commit them, expose them in browser code, or include them in logs. The client reads only these environment variables.
+Set `CDC_API_KEY` and `CDC_API_SECRET` only as server-side Replit Secrets. Never paste them into chat, commit them, expose them in browser code, or include them in logs.
 
-## Current allowlist
+## Read-only allowlist
 
-The client exposes signed GET requests only. The official Crypto.com App skill confirms the API success envelope is `ok: true` (not `code: 0`), and the weekly trading-limit read uses `/v1/api-keys/current`; callers must extract only the weekly limit values and must never return the complete API-key object to the browser:
+The client exposes only signed GET operations:
 
 - `/v1/fiat-account`
 - `/v1/crypto-account`
 - `/v1/portfolio`
-- `/v1/api-keys/current`
-- `/v1/transactions`\n- `/v1/api-keys/current` (weekly limit only; strictly filter the response)
+- `/v1/transactions`
+- `/v1/api-keys/current` — used only to derive weekly limit information.
 
-The official Crypto.com `crypto-agent-trading/crypto-com-app` source confirms the fixed host `https://wapi.crypto.com`, the `CDC_API_KEY` / `CDC_API_SECRET` environment variables, Base64 HMAC-SHA256 over timestamp + uppercase HTTP method + path + body, with an empty body for these GET requests. The client sends the documented `Cdc-Api-Key`, `Cdc-Api-Timestamp` and `Cdc-Api-Signature` headers.
+The official account script reads `weekly_trading_limit_in_usd` and `remaining_weekly_trading_limit_in_usd` from the `api_key` object. A future API route must return only derived limit/remaining/used values and must never serialize the full API-key object.
 
-## Hard boundaries
+## Security boundaries
 
-- No order, quote, trade, transfer, deposit, withdrawal or bank endpoint is present.
-- The path allowlist rejects every endpoint not explicitly listed.
-- The client does not expose a generic request method to callers.
-- It does not log credentials or signatures.
-- The Agent Key must separately be configured with view-market-data and view-balance permissions only; trade and withdrawal permissions remain OFF.
-- This module is not yet wired into the Professor capability registry, account dashboard or deployed runtime. A real account test requires the user to add the two secrets directly in the hosting provider's secret manager.
-- No real account call is made by unit tests; tests use a mocked HTTP response.
+- The host is fixed in code to `https://wapi.crypto.com`; callers cannot override it.
+- Redirects are rejected so credential headers cannot be forwarded to another host.
+- Only allowlisted GET paths are accepted.
+- No trade, order, quote, transfer, deposit, withdrawal or bank operation is exposed.
+- Errors are generic and do not include credentials, signatures or provider response bodies.
+- The Agent Key itself must have view permissions only; trade and withdrawal permissions stay OFF.
+- This module is not yet integrated into the current Replit FastAPI backend or deployed runtime.
+- Unit tests use mocked transport; no real account request has been made.
 
-## Next integration steps
+## Remaining integration steps
 
-1. Run the focused tests and full CI.
-2. Add server-side health/status reporting that reveals connection state but never credential values.
-3. Register a tenant-scoped read-only capability for account/portfolio snapshots.
-4. Configure secrets directly in Replit and run a controlled read-only account test.
-5. Keep trading disabled until a separate, explicitly approved implementation and risk review.
-\n\n## Official contract references\n\n- https://github.com/crypto-com/crypto-agent-trading/tree/main/crypto-com-app\n- https://github.com/crypto-com/crypto-agent-trading/blob/main/crypto-com-app/scripts/lib/api.ts\n- https://github.com/crypto-com/crypto-agent-trading/blob/main/crypto-com-app/scripts/account.ts\n- https://help.crypto.com/en/articles/13843786-api-key-management\n\nThe official account script reads weekly limit values `weekly_trading_limit_in_usd` and `remaining_weekly_trading_limit_in_usd` from the `api_key` object. Only derived `used`, `limit`, `remaining` and currency fields may be exposed; never serialize the full object. The official scripts also include write-capable trading and cash-management operations. Those are expressly excluded from this read-only integration.\n
+1. Port the client into the current Replit `app/` package, not the legacy `atlas_trading` package.
+2. Add a strict default-off feature flag and server-side secret settings.
+3. Add owner-protected read routes with typed, filtered response models.
+4. Add tests for disabled/missing configuration, timeout, rate limiting, redaction, owner access and forbidden write paths.
+5. Add a distinct status surface only after backend tests pass.
+6. Configure credentials directly in Replit Secrets and perform a controlled read-only account verification.
+7. Keep live trading disabled unless separately designed, reviewed and explicitly approved.
