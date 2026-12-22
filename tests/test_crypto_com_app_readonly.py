@@ -27,7 +27,7 @@ def test_client_signs_allowlisted_get_and_returns_json(monkeypatch):
         status = 200
         def __enter__(self): return self
         def __exit__(self, *args): return False
-        def read(self, size): return b'{"code":0,"result":{"total":1}}'
+        def read(self, size): return b'{"ok":true,"data":{"total":1}}'
 
     def fake_urlopen(request, timeout):
         captured["request"] = request
@@ -44,7 +44,7 @@ def test_client_signs_allowlisted_get_and_returns_json(monkeypatch):
     assert request.get_header("Cdc-api-key") == "key"
     assert request.get_header("Cdc-api-timestamp") == "1234"
     assert request.get_header("Cdc-api-signature") == create_signature("secret", "1234", "GET", "/v1/portfolio")
-    assert result["result"]["total"] == 1
+    assert result["data"]["total"] == 1
 
 
 def test_client_rejects_non_allowlisted_path():
@@ -65,7 +65,7 @@ def test_client_rejects_api_error_payload(monkeypatch):
         status = 200
         def __enter__(self): return self
         def __exit__(self, *args): return False
-        def read(self, size): return b'{"code":10001,"message":"denied"}'
+        def read(self, size): return b'{"ok":false,"error":"denied","error_message":"not authorised"}'
 
     monkeypatch.setattr("atlas_trading.crypto_com_app_readonly.urlopen", lambda *a, **k: Response())
     client = CryptoComAppReadOnlyClient("key", "secret")
