@@ -49,7 +49,7 @@ def _decode_response(raw: bytes) -> dict[str, Any]:
         raise CryptoComAgentKeyError("Crypto.com returned invalid JSON.") from None
     if not isinstance(payload, dict):
         raise CryptoComAgentKeyError("Crypto.com response must be a JSON object.")
-    if str(payload.get("code")) != "0":
+    if payload.get("ok") is not True:
         raise CryptoComAgentKeyError("Crypto.com rejected the read-only request.")
     return payload
 
@@ -117,3 +117,7 @@ class CryptoComAppReadOnlyClient:
 
     def transactions(self) -> dict[str, Any]:
         return self._get("/v1/transactions")
+
+    def weekly_trading_limit(self) -> dict[str, Any]:
+        """Return the provider response; callers must filter to limit fields only."""
+        return self._get("/v1/api-keys/current")
