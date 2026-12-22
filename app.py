@@ -41,6 +41,8 @@ from atlas_engine.capability_runtime import build_default_capability_runtime
 from atlas_engine.department_registry import build_default_department_registry
 from atlas_engine.department_leadership import build_default_department_boss_registry
 from atlas_engine.professor_department_api import router as professor_department_router
+from atlas_engine.professor_delegation_api import router as professor_delegation_router
+from atlas_engine.tenant_department_delegations import initialize_department_delegation_schema
 from atlas_engine.tenant_plan_execution import router as tenant_plan_execution_router
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, initialize_tenant_plan_schema
 from atlas_engine.tenant_step_execution_repository import TenantStepExecutionRepository, TenantStepNotFound, initialize_tenant_step_schema
@@ -135,6 +137,7 @@ async def lifespan(app: FastAPI):
         app.state.tenant_data_path = _initialize_tenant_data_store()
     except Exception:
         app.state.tenant_data_path = None
+app.state.tenant_enabled_department_ids = {}
         logger.error("Tenant plan storage initialization failed; tenant plan routes remain disabled")
     try:
         initiator, callback = build_oidc_browser_login_services(
@@ -192,6 +195,7 @@ app.include_router(tenant_approved_sources_router)
 app.include_router(tenant_source_assessments_router)
 app.include_router(professor_conversation_router)
 app.include_router(professor_department_router)
+app.include_router(professor_delegation_router)
 app.include_router(professor_recovery_router)
 app.include_router(professor_memory_router)
 app.include_router(professor_reasoning_audit_router)
@@ -253,6 +257,7 @@ def _initialize_tenant_data_store() -> Optional[str]:
         initialize_reasoning_audit_schema(connection)
         initialize_tenant_lesson_review_schema(connection)
         initialize_tenant_memory_schema(connection)
+        initialize_department_delegation_schema(connection)
         connection.commit()
     finally:
         connection.close()
