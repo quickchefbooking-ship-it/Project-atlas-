@@ -103,7 +103,10 @@ async def lifespan(app: FastAPI):
     """Import repository-owned curated references into the persistent local store."""
     app.state.capability_execution_enabled = _capability_execution_enabled_from_environment()
     # Department bosses are trusted leadership manifests; all operational arms remain planned/disabled until tenant enablement and scopes are provisioned.
-    app.state.department_registry = build_default_department_registry(app.state.tenant_capability_registry)
+    capability_registry = getattr(app.state, "tenant_capability_registry", None)
+    if capability_registry is None:
+        capability_registry = globals()["app"].state.tenant_capability_registry
+    app.state.department_registry = build_default_department_registry(capability_registry)
     app.state.department_boss_registry = build_default_department_boss_registry(app.state.department_registry)
     imported = load_bundled_knowledge()
     if storage.get_source("manual-paste") is None:
