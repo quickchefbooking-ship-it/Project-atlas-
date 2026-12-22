@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from .department_leadership import DepartmentBossRegistry
+from .department_reasoning import DepartmentBossReasoningService, DepartmentReasoningNotConfigured
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
 from .tenant_department_delegations import (
@@ -77,6 +78,55 @@ def propose_department_delegation(
         }
     except AuthorizationDenied:
         raise HTTPException(status_code=403, detail="Department delegation denied.") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Delegation storage is temporarily unavailable.") from None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@router.post("/professor/delegations/{delegation_id}/brief")
+def create_department_boss_brief(
+    delegation_id: str,
+    request: Request,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    """Ask the configured text-only provider for a non-executable boss analysis draft."""
+    bosses = getattr(request.app.state, "department_boss_registry", None)
+    service = getattr(request.app.state, "department_reasoning_service", None)
+    if not isinstance(bosses, DepartmentBossRegistry):
+        raise HTTPException(status_code=503, detail="Trusted department leadership is not configured.")
+    if not isinstance(service, DepartmentBossReasoningService) or not service.is_configured:
+        raise HTTPException(status_code=503, detail="No free/local department reasoning provider is configured.")
+    connection = None
+    try:
+        connection, repository = _repository(request, principal)
+        delegation = repository.get(delegation_id)
+        boss = bosses.get(delegation["boss_id"])
+        if boss is None:
+            raise HTTPException(status_code=503, detail="The delegation's department boss is unavailable.")
+        brief = service.prepare_brief(boss=boss, delegation=delegation)
+        return {
+            "status": brief.status,
+            "brief": {
+                "boss_id": brief.boss_id,
+                "delegation_id": brief.delegation_id,
+                "text": brief.text,
+                "provider": brief.provider,
+                "model": brief.model,
+            },
+            "execution_enabled": False,
+            "external_actions_enabled": False,
+            "human_review_required": True,
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Department delegation access denied.") from None
+    except DelegationNotFound:
+        raise HTTPException(status_code=404, detail="Delegation proposal was not found.") from None
+    except DepartmentReasoningNotConfigured:
+        raise HTTPException(status_code=503, detail="No free/local department reasoning provider is configured.") from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
