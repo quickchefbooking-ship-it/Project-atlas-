@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .department_leadership import DepartmentBossRegistry
 from .department_reasoning import DepartmentBossReasoningService, DepartmentReasoningNotConfigured
+from .department_reporting import DepartmentProgressReport, TenantDepartmentReportRepository
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, RequestPrincipal
 from .tenant_department_delegations import (
@@ -26,6 +27,16 @@ class DelegationProposalInput(BaseModel):
     desired_outcome: str = Field(min_length=1, max_length=1000)
     priority: Literal["low", "normal", "high", "urgent"] = "normal"
     work_type: str = Field(min_length=1, max_length=80)
+
+
+class DepartmentReportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["queued", "in_progress", "blocked", "completed", "needs_review"]
+    progress_percent: int = Field(ge=0, le=100)
+    summary: str = Field(min_length=1, max_length=4000)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=32)
+    blockers: list[str] = Field(default_factory=list, max_length=32)
+    recommendations: list[str] = Field(default_factory=list, max_length=32)
 
 
 def _repository(request: Request, principal: RequestPrincipal):
@@ -158,6 +169,74 @@ def list_department_delegations(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except sqlite3.Error:
         raise HTTPException(status_code=503, detail="Delegation storage is temporarily unavailable.") from None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@router.post("/professor/delegations/{delegation_id}/reports", status_code=status.HTTP_201_CREATED)
+def create_department_report(
+    delegation_id: str,
+    payload: DepartmentReportInput,
+    request: Request,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    """Persist a boss progress report as immutable evidence; never execute work."""
+    connection = None
+    try:
+        connection, _ = _repository(request, principal)
+        reports = TenantDepartmentReportRepository(connection, principal)
+        report = DepartmentProgressReport(
+            delegation_id=delegation_id,
+            state=payload.state,
+            progress_percent=payload.progress_percent,
+            summary=payload.summary,
+            evidence_refs=tuple(payload.evidence_refs),
+            blockers=tuple(payload.blockers),
+            recommendations=tuple(payload.recommendations),
+        )
+        saved = reports.create(report)
+        return {
+            "status": "recorded",
+            "report": saved,
+            "execution_enabled": False,
+            "external_actions_enabled": False,
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Department report submission denied.") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Department report storage is temporarily unavailable.") from None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@router.get("/professor/delegations/{delegation_id}/reports")
+def list_department_reports(
+    delegation_id: str,
+    request: Request,
+    limit: int = 50,
+    principal: RequestPrincipal = Depends(require_verified_principal),
+):
+    connection = None
+    try:
+        connection, _ = _repository(request, principal)
+        reports = TenantDepartmentReportRepository(connection, principal)
+        records = reports.list_for_delegation(delegation_id, limit=limit)
+        return {
+            "reports": list(records),
+            "count": len(records),
+            "execution_enabled": False,
+            "external_actions_enabled": False,
+        }
+    except AuthorizationDenied:
+        raise HTTPException(status_code=403, detail="Department report access denied.") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except sqlite3.Error:
+        raise HTTPException(status_code=503, detail="Department report storage is temporarily unavailable.") from None
     finally:
         if connection is not None:
             connection.close()
