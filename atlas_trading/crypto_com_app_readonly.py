@@ -1,8 +1,7 @@
 """Read-only Crypto.com App Agent Key client.
 
-This is distinct from the unauthenticated Crypto.com Exchange market-data API.
-Only explicitly allowlisted GET endpoints are exposed. No order, transfer,
-deposit, withdrawal, or other write method exists in this client.
+This client is deliberately separate from the Crypto.com Exchange API.
+It has no write methods and is pinned to the official HTTPS host.
 """
 from __future__ import annotations
 
@@ -13,8 +12,8 @@ import json
 import os
 import time
 from typing import Any
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 DEFAULT_BASE_URL = "https://wapi.crypto.com"
 READ_ONLY_PATHS = frozenset({
@@ -29,6 +28,11 @@ MAX_RESPONSE_BYTES = 1_000_000
 
 class CryptoComAgentKeyError(RuntimeError):
     """Raised when a signed read-only App API request fails."""
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def create_signature(secret: str, timestamp: str, method: str, path: str, body: str = "") -> str:
@@ -57,21 +61,18 @@ def _decode_response(raw: bytes) -> dict[str, Any]:
 class CryptoComAppReadOnlyClient:
     """Signed read-only client; credentials are supplied only by server env vars."""
 
-    def __init__(self, api_key: str, api_secret: str, *, base_url: str = DEFAULT_BASE_URL,
-                 timeout_seconds: float = 8.0, clock=None):
+    def __init__(self, api_key: str, api_secret: str, *, timeout_seconds: float = 8.0, clock=None):
         if not isinstance(api_key, str) or not api_key.strip():
             raise ValueError("A server-side Agent Key is required.")
         if not isinstance(api_secret, str) or not api_secret.strip():
             raise ValueError("A server-side Agent Key secret is required.")
-        if not isinstance(base_url, str) or not base_url.startswith("https://"):
-            raise ValueError("base_url must use HTTPS.")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not 1 <= timeout_seconds <= 20:
             raise ValueError("timeout_seconds must be between 1 and 20.")
         self._api_key = api_key.strip()
         self._api_secret = api_secret.strip()
-        self.base_url = base_url.rstrip("/")
         self.timeout_seconds = float(timeout_seconds)
         self._clock = clock or (lambda: int(time.time() * 1000))
+        self._opener = build_opener(_NoRedirect(), HTTPSHandler())
 
     @classmethod
     def from_environment(cls):
@@ -84,7 +85,7 @@ class CryptoComAppReadOnlyClient:
         timestamp = str(self._clock())
         signature = create_signature(self._api_secret, timestamp, "GET", path, "")
         request = Request(
-            self.base_url + path,
+            DEFAULT_BASE_URL + path,
             method="GET",
             headers={
                 "Accept": "application/json",
@@ -95,12 +96,15 @@ class CryptoComAppReadOnlyClient:
             },
         )
         try:
-            with urlopen(request, timeout=self.timeout_seconds) as response:
+            with self._opener.open(request, timeout=self.timeout_seconds) as response:
                 if getattr(response, "status", 200) != 200:
                     raise CryptoComAgentKeyError("Crypto.com returned an unsuccessful HTTP status.")
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
-        except (URLError, TimeoutError, OSError) as exc:
-            raise CryptoComAgentKeyError("Crypto.com account data is temporarily unavailable.") from exc
+        except HTTPError as exc:
+            # Redirects are intentionally rejected so credential headers cannot be forwarded.
+            raise CryptoComAgentKeyError("Crypto.com returned an unsuccessful HTTP status.") from None
+        except (URLError, TimeoutError, OSError):
+            raise CryptoComAgentKeyError("Crypto.com account data is temporarily unavailable.") from None
         return _decode_response(raw)
 
     def fiat_account(self) -> dict[str, Any]:
@@ -112,12 +116,9 @@ class CryptoComAppReadOnlyClient:
     def portfolio(self) -> dict[str, Any]:
         return self._get("/v1/portfolio")
 
-    def current_api_key(self) -> dict[str, Any]:
+    def weekly_trading_limit(self) -> dict[str, Any]:
+        """Return provider data for server-side filtering; never expose the raw object."""
         return self._get("/v1/api-keys/current")
 
     def transactions(self) -> dict[str, Any]:
         return self._get("/v1/transactions")
-
-    def weekly_trading_limit(self) -> dict[str, Any]:
-        """Return the provider response; callers must filter to limit fields only."""
-        return self._get("/v1/api-keys/current")
