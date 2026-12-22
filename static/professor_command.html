@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Professor Command Centre</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#eef2f7}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#111d31,#0b1220 48%);min-height:100vh}
+    main{width:min(100%,1040px);margin:0 auto;padding:24px 16px 48px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+    h1{font-size:1.45rem;margin:0}h2{font-size:1.05rem;margin:0 0 12px}p{color:#aebbd0;line-height:1.5}
+    .sub{font-size:.9rem;margin:6px 0 0}.panel{background:#131f32;border:1px solid #2a3a52;border-radius:16px;padding:16px;margin:14px 0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+    .department,.delegation{background:#0e192a;border:1px solid #2a3a52;border-radius:12px;padding:13px;min-width:0}
+    .name{font-weight:700;margin:0 0 5px}.mandate{font-size:.86rem;color:#aebbd0;margin:0 0 10px}
+    .meta{display:flex;gap:7px;flex-wrap:wrap;font-size:.75rem;color:#c5d0df}
+    .pill{border:1px solid #52647d;border-radius:999px;padding:3px 8px}
+    button{background:#d7e4f7;color:#101827;border:0;border-radius:999px;padding:10px 16px;font-weight:700;min-height:42px}
+    button:focus-visible{outline:3px solid #f3c969;outline-offset:3px}
+    .status{font-size:.88rem;color:#c5d0df;margin:0 0 12px}.empty{color:#aebbd0;font-size:.9rem}
+    .small{font-size:.78rem;color:#92a3ba}.error{color:#ffcf9e}
+    @media(min-width:720px){main{padding:36px 24px 56px}h1{font-size:1.8rem}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>THE PROFESSOR · Command Centre</h1>
+      <p class="sub">Central oversight for department leadership and delegated work.</p>
+    </div>
+    <button id="refresh" type="button">Refresh status</button>
+  </header>
+  <section class="panel" aria-labelledby="health-title">
+    <h2 id="health-title">System status</h2>
+    <p id="status" class="status" role="status" aria-live="polite">Connecting to the Professor services…</p>
+    <p class="small">This dashboard is an oversight view. It does not execute tasks, trades, payments, publishing or external actions.</p>
+  </section>
+  <section class="panel" aria-labelledby="departments-title">
+    <h2 id="departments-title">Department leadership</h2>
+    <div id="departments" class="grid"><p class="empty">Loading department directory…</p></div>
+  </section>
+  <section class="panel" aria-labelledby="delegations-title">
+    <h2 id="delegations-title">Delegation proposals</h2>
+    <div id="delegations"><p class="empty">Loading proposals…</p></div>
+  </section>
+  <p class="small">Execution remains disabled. Departments require explicit trusted tenant provisioning before work can be delegated.</p>
+</main>
+<script>
+(() => {
+  const status = document.getElementById("status");
+  const departments = document.getElementById("departments");
+  const delegations = document.getElementById("delegations");
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  };
+  async function get(path) {
+    const response = await fetch(path, {credentials:"same-origin",headers:{"Accept":"application/json"}});
+    if (!response.ok) throw new Error(response.status === 401 ? "Sign in is required." : response.status === 403 ? "Your account is not authorised for this view." : "Service unavailable (" + response.status + ").");
+    return response.json();
+  }
+  function renderDepartments(data) {
+    departments.replaceChildren();
+    for (const item of data.departments || []) {
+      const card = make("article","department");
+      card.append(make("p","name",item.name));
+      card.append(make("p","mandate",item.boss?.mandate || "No mandate supplied."));
+      const meta = make("div","meta");
+      meta.append(make("span","pill",item.lifecycle_state || "unknown"));
+      meta.append(make("span","pill",item.tenant_enablement || "not provisioned"));
+      meta.append(make("span","pill",item.boss?.title || "No boss assigned"));
+      card.append(meta);
+      departments.append(card);
+    }
+    if (!data.departments?.length) departments.append(make("p","empty","No department definitions are available."));
+  }
+  function renderDelegations(data) {
+    delegations.replaceChildren();
+    for (const item of data.delegations || []) {
+      const card = make("article","delegation");
+      card.append(make("p","name",item.boss_id + " · " + item.department_id));
+      card.append(make("p","mandate",item.task));
+      const meta = make("div","meta");
+      meta.append(make("span","pill",item.status));
+      meta.append(make("span","pill",item.priority));
+      meta.append(make("span","pill","Execution disabled"));
+      card.append(meta);
+      delegations.append(card);
+    }
+    if (!data.delegations?.length) delegations.append(make("p","empty","No saved delegation proposals yet."));
+  }
+  async function refresh() {
+    status.textContent = "Refreshing service status…";
+    try {
+      const directory = await get("/professor/departments");
+      renderDepartments(directory);
+      try {
+        const orders = await get("/professor/delegations");
+        renderDelegations(orders);
+        status.textContent = "Connected · " + directory.count + " department leads · " + orders.count + " saved proposals · execution disabled.";
+      } catch (error) {
+        delegations.replaceChildren(make("p","empty error",error.message));
+        status.textContent = "Department directory connected; delegation storage or access is not ready.";
+      }
+    } catch (error) {
+      departments.replaceChildren(make("p","empty error",error.message));
+      delegations.replaceChildren(make("p","empty","Proposal data is unavailable."));
+      status.textContent = error.message;
+    }
+  }
+  document.getElementById("refresh").addEventListener("click", refresh);
+  refresh();
+})();
+</script>
+</body>
+</html>
