@@ -22,7 +22,7 @@ from atlas_engine.tenant_department_delegations import (
 def principal(tenant="tenant-a"):
     return RequestPrincipal(
         "https://issuer.example", "owner-1", tenant, True,
-        frozenset({"professor:chat", "professor:delegate", "trading:read"}),
+        frozenset({"professor:chat", "professor:delegate", "professor:report", "trading:read"}),
     )
 
 
@@ -197,3 +197,48 @@ def test_department_brief_endpoint_uses_configured_provider_and_stays_review_onl
     assert body["human_review_required"] is True
     assert body["execution_enabled"] is False
     assert body["external_actions_enabled"] is False
+
+
+
+def test_department_report_api_records_immutable_progress(tmp_path):
+    db_path = str(tmp_path / "report-api.sqlite")
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    repo = TenantDepartmentDelegationRepository(db, principal())
+    order = make_bosses().delegate(
+        principal=principal(), enabled_department_ids=("trading",),
+        department_id="trading", task="Review BTC market structure",
+        desired_outcome="Produce a sourced paper-trading research note",
+        priority="normal", work_type="market-research",
+    )
+    saved = repo.create(order)
+    db.close()
+
+    app = FastAPI()
+    app.state.tenant_data_path = db_path
+    app.state.department_boss_registry = make_bosses()
+    app.state.tenant_enabled_department_ids = {"tenant-a": ("trading",)}
+    app.dependency_overrides[require_verified_principal] = lambda: principal()
+    app.include_router(router)
+    client = TestClient(app)
+
+    response = client.post(
+        f"/professor/delegations/{saved['delegation_id']}/reports",
+        json={
+            "state": "in_progress",
+            "progress_percent": 35,
+            "summary": "Reviewed the initial market data and recorded open questions.",
+            "evidence_refs": ["dataset:sample-001"],
+            "blockers": [],
+            "recommendations": ["Verify the candle source before analysis."],
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["report"]["boss_id"] == "trading-boss"
+    assert body["report"]["progress_percent"] == 35
+    assert body["execution_enabled"] is False
+
+    listed = client.get(f"/professor/delegations/{saved['delegation_id']}/reports")
+    assert listed.status_code == 200
+    assert listed.json()["count"] == 1
