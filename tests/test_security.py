@@ -37,6 +37,7 @@ def test_every_private_api_route_declares_the_api_key_dependency():
         ("/professor/learning", "GET"),
         ("/professor/voice", "GET"),
         ("/professor/chat", "GET"),
+        ("/professor/command", "GET"),
         ("/identity/login-readiness", "GET"),
         ("/identity/login", "GET"),
         ("/identity/callback", "GET"),
