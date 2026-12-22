@@ -79,9 +79,23 @@
     }
     if (!data.departments?.length) departments.append(make("p","empty","No department definitions are available."));
   }
-  function renderDelegations(data) {
+  async function renderDelegations(data) {
     delegations.replaceChildren();
-    for (const item of data.delegations || []) {
+    const items = data.delegations || [];
+    if (!items.length) {
+      delegations.append(make("p","empty","No saved delegation proposals yet."));
+      return;
+    }
+    const reportSets = await Promise.all(items.map(async item => {
+      try {
+        const result = await get("/professor/delegations/" + encodeURIComponent(item.delegation_id) + "/reports");
+        return {id:item.delegation_id,reports:result.reports || [],error:null};
+      } catch (error) {
+        return {id:item.delegation_id,reports:[],error:error.message};
+      }
+    }));
+    const reportsById = new Map(reportSets.map(item => [item.id,item]));
+    for (const item of items) {
       const card = make("article","delegation");
       card.append(make("p","name",item.boss_id + " · " + item.department_id));
       card.append(make("p","mandate",item.task));
@@ -90,9 +104,25 @@
       meta.append(make("span","pill",item.priority));
       meta.append(make("span","pill","Execution disabled"));
       card.append(meta);
+      const reportSet = reportsById.get(item.delegation_id);
+      const heading = make("p","name","Progress reports");
+      heading.style.marginTop = "12px";
+      card.append(heading);
+      if (reportSet?.error) {
+        card.append(make("p","small error","Reports unavailable: " + reportSet.error));
+      } else if (!reportSet?.reports.length) {
+        card.append(make("p","small","No progress reports recorded."));
+      } else {
+        for (const report of reportSet.reports) {
+          const reportLine = make("p","mandate",report.state + " · " + report.progress_percent + "%");
+          card.append(reportLine);
+          card.append(make("p","small",report.summary));
+          if (report.blockers?.length) card.append(make("p","small error","Blockers: " + report.blockers.join("; ")));
+          if (report.recommendations?.length) card.append(make("p","small","Next: " + report.recommendations.join("; ")));
+        }
+      }
       delegations.append(card);
     }
-    if (!data.delegations?.length) delegations.append(make("p","empty","No saved delegation proposals yet."));
   }
   async function refresh() {
     status.textContent = "Refreshing service status…";
@@ -101,7 +131,7 @@
       renderDepartments(directory);
       try {
         const orders = await get("/professor/delegations");
-        renderDelegations(orders);
+        await renderDelegations(orders);
         status.textContent = "Connected · " + directory.count + " department leads · " + orders.count + " saved proposals · execution disabled.";
       } catch (error) {
         delegations.replaceChildren(make("p","empty error",error.message));
