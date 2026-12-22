@@ -381,6 +381,15 @@ def professor_chat_ui():
     )
 
 
+@app.get("/professor/command", include_in_schema=False)
+def professor_command_ui():
+    """Serve the mobile-first department oversight dashboard."""
+    return FileResponse(
+        Path(__file__).resolve().parent / "static" / "professor_command.html",
+        media_type="text/html",
+    )
+
+
 @app.get("/professor/sources", include_in_schema=False)
 def professor_sources_ui():
     """Serve the static Source Division operator interface; data remains API-key protected."""
