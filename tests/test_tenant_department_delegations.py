@@ -150,3 +150,50 @@ def test_delegation_api_rejects_client_supplied_tenant_fields(tmp_path):
         "work_type": "market-research",
     })
     assert response.status_code == 422
+
+
+
+def test_department_brief_endpoint_uses_configured_provider_and_stays_review_only(tmp_path):
+    from atlas_engine.conversation_contract import ConversationOutput
+    from atlas_engine.department_reasoning import DepartmentBossReasoningService
+
+    class FakeProvider:
+        name = "test-local"
+
+        def respond(self, conversation):
+            return ConversationOutput(
+                text="Draft: validate evidence and report uncertainties.",
+                provider="test-local",
+                model="fake",
+            )
+
+    db_path = str(tmp_path / "brief.sqlite")
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    repo = TenantDepartmentDelegationRepository(db, principal())
+    order = make_bosses().delegate(
+        principal=principal(), enabled_department_ids=("trading",),
+        department_id="trading", task="Review BTC market structure",
+        desired_outcome="Produce a sourced paper-trading research note",
+        priority="normal", work_type="market-research",
+    )
+    saved = repo.create(order)
+    db.close()
+
+    app = FastAPI()
+    app.state.tenant_data_path = db_path
+    app.state.department_boss_registry = make_bosses()
+    app.state.tenant_enabled_department_ids = {"tenant-a": ("trading",)}
+    app.state.department_reasoning_service = DepartmentBossReasoningService(FakeProvider())
+    app.dependency_overrides[require_verified_principal] = lambda: principal()
+    app.include_router(router)
+
+    response = TestClient(app).post(
+        f"/professor/delegations/{saved['delegation_id']}/brief"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "draft_for_review"
+    assert body["human_review_required"] is True
+    assert body["execution_enabled"] is False
+    assert body["external_actions_enabled"] is False
