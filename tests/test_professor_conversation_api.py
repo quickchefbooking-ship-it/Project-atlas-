@@ -439,6 +439,43 @@ def test_conversation_uses_only_approved_memory_when_read_scope_is_granted(tmp_p
     assert trace.json()["audit_verification"]["valid"] is True
 
 
+def test_conversation_never_retrieves_pending_memory_proposals(tmp_path):
+    principal = RequestPrincipal(
+        "https://issuer.example.test", "alice", "tenant-a", True,
+        SCOPES | frozenset({"memory:read", "memory:propose", "memory:approve"}),
+    )
+    client, db_path = make_client(tmp_path, principal=principal)
+    db = sqlite3.connect(db_path)
+    db.row_factory = sqlite3.Row
+    memory = TenantProfessorMemoryRepository(db, principal)
+    memory.propose(
+        "pending-1", category="preference", title="Unreviewed instruction",
+        content="Pending-only phrase: do not treat this as approved memory.",
+    )
+    memory.propose(
+        "approved-1", category="preference", title="Reviewed preference",
+        content="Approved phrase: prefer clear concise explanations.",
+    )
+    memory.decide("approved-1", decision="approved", rationale="Owner-approved test fixture.")
+    db.close()
+
+    response = client.post(
+        "/professor/conversation",
+        json={"message": "Explain concise retrieval"},
+    )
+    assert response.status_code == 200
+    assert response.json()["memory_references"] == ["approved-1"]
+    provider = client.app.state.test_provider
+    context = provider.seen.messages[0].content
+    assert "Approved phrase: prefer clear concise explanations." in context
+    assert "Pending-only phrase" not in context
+    trace = client.get(f"/professor/conversations/{response.json()['conversation_id']}/trace")
+    assert trace.status_code == 200
+    metadata = trace.json()["reasoning_audit"][0]["metadata"]
+    assert metadata["memory_proposal_ids"] == ["approved-1"]
+    assert trace.json()["audit_verification"]["valid"] is True
+
+
 def test_conversation_requires_explicit_professor_chat_scope(tmp_path):
     principal = RequestPrincipal(
         "https://issuer.example.test", "alice", "tenant-a", True,
