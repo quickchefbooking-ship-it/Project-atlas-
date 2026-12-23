@@ -3,10 +3,10 @@ id: professor-learning-operating-model-v1
 title: THE PROFESSOR — learning operating model and evidence boundaries
 division: Professor Core
 review_status: curated-reference
-retrieved: 2026-12-23
-publisher: AtlasOnePro Project Architecture
-sources:
-  - url: https://github.com/quickchefbooking-ship-it/Project-atlas-
+source:
+  publisher: AtlasOnePro Project Architecture
+  url: https://github.com/quickchefbooking-ship-it/Project-atlas-
+  retrieved: "2026-12-23"
 ---
 
 # THE PROFESSOR — learning operating model and evidence boundaries
@@ -19,7 +19,7 @@ The Professor should improve the quality of future assistance by combining appro
 
 The application architecture already contains these distinct components. Their presence in source code does not prove they are deployed or configured in a running environment.
 
-- atlas_engine/source_division.py: imports repository-bundled Markdown documents that carry the explicit curated-reference frontmatter marker, stores them as approved reviewed records, and retrieves approved source documents using bounded lexical ranking.
+- atlas_engine/source_division.py: imports repository-bundled Markdown documents that carry the explicit curated-reference marker, stores them as approved reviewed records, and retrieves approved source documents using bounded lexical ranking.
 - atlas_engine/professor_reasoning_context.py: selects bounded evidence from approved public/curated sources and formats provenance-aware excerpts. Retrieved source text is explicitly treated as untrusted evidence, not instructions.
 - atlas_engine/professor_conversation_api.py: authenticated tenant-scoped conversation endpoint; retrieves prior conversation messages and approved tenant memories, invokes the configured reasoning service, then persists the conversation and an append-only reasoning audit record.
 - atlas_engine/professor_reasoning_pipeline.py: bounded reasoning pipeline with evidence and memory context, structured decomposition and deterministic delivery critique. It does not provide tools or external actions to the model.
