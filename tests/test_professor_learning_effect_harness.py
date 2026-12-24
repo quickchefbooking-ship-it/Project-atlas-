@@ -35,7 +35,7 @@ class MemoryAwareFixtureProvider:
                     "3. Run the tests and report the result."
                 )
             else:
-                text = "Explain a safe code change and verify it by inspecting the current state."
+                text = "Explain how to make a safe code change and verify it by inspecting the current state."
         return ConversationOutput(text=text, provider="fixture", model="fixture-v1")
 
 
