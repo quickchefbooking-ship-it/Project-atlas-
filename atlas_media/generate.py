@@ -8,6 +8,30 @@ from typing import List, Optional
 import struct
 import zlib
 
+from .audio import collect_media_assets, download_file
+from .video import synthesize_voice
+
+OUTPUT_DIR = Path(os.getenv("ATLAS_MEDIA_OUTPUT_DIR", "./output"))
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _ffmpeg_available() -> bool:
+    return shutil.which("ffmpeg") is not None
+
+
+def _resolve_output_path(output_path: Optional[str], default_name: str) -> Path:
+    """Keep generated files inside the configured media output directory."""
+    root = OUTPUT_DIR.resolve()
+    candidate = (root / default_name) if output_path is None else Path(output_path)
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    resolved = candidate.resolve()
+    if resolved != root and root not in resolved.parents:
+        raise ValueError("Output path must remain inside the configured media output directory")
+    if resolved == root:
+        raise ValueError("Output path must name a file inside the media output directory")
+    return resolved
+
 
 def _png_chunk(kind: bytes, data: bytes) -> bytes:
     payload = kind + data
@@ -15,37 +39,29 @@ def _png_chunk(kind: bytes, data: bytes) -> bytes:
 
 
 def _local_placeholder(prompt: str, output_path: Path) -> str:
-    """Create a simple deterministic PNG placeholder using only the Python standard library."""
+    """Create a deterministic PNG fallback using only Python standard-library modules."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     width, height = 1280, 720
     rows = []
     for y in range(height):
         blend = y / max(height - 1, 1)
-        red = int(18 + 30 * blend)
-        green = int(32 + 42 * blend)
-        blue = int(58 + 65 * blend)
+        red, green, blue = int(18 + 30 * blend), int(32 + 42 * blend), int(58 + 65 * blend)
         row = bytearray([0])
         for x in range(width):
-            # A restrained inset frame gives the fallback a designed appearance.
             edge = 70 <= x < width - 70 and 70 <= y < height - 70 and (
                 x < 73 or x >= width - 73 or y < 73 or y >= height - 73
             )
-            if edge:
-                row.extend((190, 205, 225))
-            else:
-                row.extend((red, green, blue))
+            row.extend((190, 205, 225) if edge else (red, green, blue))
         rows.append(bytes(row))
-    raw = b"".join(rows)
     header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     png = (
-        b"\\x89PNG\\r\\n\\x1a\\n"
+        bytes((137, 80, 78, 71, 13, 10, 26, 10))
         + _png_chunk(b"IHDR", header)
-        + _png_chunk(b"IDAT", zlib.compress(raw, level=6))
+        + _png_chunk(b"IDAT", zlib.compress(b"".join(rows), level=6))
         + _png_chunk(b"IEND", b"")
     )
     output_path.write_bytes(png)
     return str(output_path)
-
 
 
 def generate_image_from_prompt(prompt: str, output_path: Optional[str] = None) -> str:
