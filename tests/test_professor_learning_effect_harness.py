@@ -23,19 +23,19 @@ class MemoryAwareFixtureProvider:
         if len(self.calls) % 2 == 1:
             text = json.dumps({"steps": [
                 {"step_id": "identify", "objective": "Identify the task"},
-                {"step_id": "answer", "objective": "Explain a safe code change and verify it using ordered steps", "depends_on": ["identify"]},
+                {"step_id": "answer", "objective": "Explain a safe software modification and how to verify it using ordered steps", "depends_on": ["identify"]},
             ]})
         else:
             prompt = conversation.messages[0].content
             if "Give the answer as three numbered steps" in prompt:
                 text = (
-                    "Explain a safe code change and verify it: "
+                    "Explain a safe software modification and how to verify it: "
                     "1. Inspect the current state. "
                     "2. Make the smallest safe change. "
                     "3. Run the tests and report the result."
                 )
             else:
-                text = "Explain how to make a safe code change and verify it by inspecting the current state."
+                text = "Explain a safe software modification and how to verify it by inspecting the current state."
         return ConversationOutput(text=text, provider="fixture", model="fixture-v1")
 
 
@@ -53,7 +53,7 @@ def _rubric_score(answer):
 
 
 def test_approved_memory_improves_matched_fixture_answer_under_explicit_rubric():
-    task = "Explain how to make a safe code change and verify it."
+    task = "Explain a safe software modification and how to verify it."
     provider = MemoryAwareFixtureProvider()
     pipeline = ProfessorReasoningPipeline(provider)
 
