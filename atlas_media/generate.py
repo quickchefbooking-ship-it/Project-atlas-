@@ -5,65 +5,47 @@ import uuid
 from pathlib import Path
 from typing import List, Optional
 
-from PIL import Image, ImageDraw
-
-from .audio import collect_media_assets, download_file
-from .video import synthesize_voice
-
-OUTPUT_DIR = Path(os.getenv("ATLAS_MEDIA_OUTPUT_DIR", "./output"))
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+import struct
+import zlib
 
 
-def _ffmpeg_available() -> bool:
-    return shutil.which("ffmpeg") is not None
-
-
-def _resolve_output_path(output_path: Optional[str], default_name: str) -> Path:
-    """Keep generated files inside the configured media output directory."""
-    root = OUTPUT_DIR.resolve()
-    candidate = (root / default_name) if output_path is None else Path(output_path)
-    if not candidate.is_absolute():
-        candidate = root / candidate
-    resolved = candidate.resolve()
-    if resolved != root and root not in resolved.parents:
-        raise ValueError("Output path must remain inside the configured media output directory")
-    if resolved == root:
-        raise ValueError("Output path must name a file inside the media output directory")
-    return resolved
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    payload = kind + data
+    return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
 
 
 def _local_placeholder(prompt: str, output_path: Path) -> str:
-    """Create a deterministic local visual when no source image is available."""
+    """Create a simple deterministic PNG placeholder using only the Python standard library."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     width, height = 1280, 720
-    image = Image.new("RGB", (width, height))
-    pixels = image.load()
+    rows = []
     for y in range(height):
         blend = y / max(height - 1, 1)
+        red = int(18 + 30 * blend)
+        green = int(32 + 42 * blend)
+        blue = int(58 + 65 * blend)
+        row = bytearray([0])
         for x in range(width):
-            pixels[x, y] = (
-                int(18 + 30 * blend),
-                int(32 + 42 * blend),
-                int(58 + 65 * blend),
+            # A restrained inset frame gives the fallback a designed appearance.
+            edge = 70 <= x < width - 70 and 70 <= y < height - 70 and (
+                x < 73 or x >= width - 73 or y < 73 or y >= height - 73
             )
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((70, 70, width - 70, height - 70), radius=28, outline=(190, 205, 225), width=3)
-    draw.text((110, 120), "ATLASONEPRO", fill=(235, 240, 248))
-    words = prompt.strip().split()
-    lines, line = [], ""
-    for word in words:
-        candidate = f"{line} {word}".strip()
-        if len(candidate) > 55:
-            lines.append(line)
-            line = word
-        else:
-            line = candidate
-    if line:
-        lines.append(line)
-    for index, text in enumerate(lines[:7]):
-        draw.text((110, 230 + index * 48), text, fill=(255, 255, 255))
-    image.save(output_path, format="PNG")
+            if edge:
+                row.extend((190, 205, 225))
+            else:
+                row.extend((red, green, blue))
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png = (
+        b"\\x89PNG\\r\\n\\x1a\\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(raw, level=6))
+        + _png_chunk(b"IEND", b"")
+    )
+    output_path.write_bytes(png)
     return str(output_path)
+
 
 
 def generate_image_from_prompt(prompt: str, output_path: Optional[str] = None) -> str:
