@@ -319,4 +319,33 @@ def build_default_department_registry(
             required_scopes=("trading:read",),
         ),
     ]
+    definitions.extend([
+        DepartmentDefinition(
+            module_id="cybersecurity",
+            display_name="Cybersecurity",
+            owner="Cybersecurity Department",
+            lifecycle_state="planned",
+            data_classification="restricted",
+            description="Security engineering, vulnerability triage, monitoring and incident readiness.",
+            required_scopes=("cybersecurity:access",),
+        ),
+        DepartmentDefinition(
+            module_id="research",
+            display_name="Research and Intelligence",
+            owner="Research Department",
+            lifecycle_state="planned",
+            data_classification="confidential",
+            description="Evidence-led research, source verification and intelligence briefs.",
+            required_scopes=("research:access",),
+        ),
+        DepartmentDefinition(
+            module_id="technology",
+            display_name="Technology and Engineering",
+            owner="Technology Department",
+            lifecycle_state="planned",
+            data_classification="confidential",
+            description="Software engineering, infrastructure, testing and release readiness.",
+            required_scopes=("technology:access",),
+        ),
+    ])
     return DepartmentRegistry(definitions, capability_registry)

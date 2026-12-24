@@ -38,6 +38,13 @@ from atlas_engine.tenant_membership import SQLiteMembershipRegistry
 from atlas_engine.identity_policy import AuthorizationDenied
 from atlas_engine.capability_registry import CapabilityRegistry
 from atlas_engine.capability_runtime import build_default_capability_runtime
+from atlas_engine.department_registry import build_default_department_registry
+from atlas_engine.department_leadership import build_default_department_boss_registry
+from atlas_engine.professor_department_api import router as professor_department_router
+from atlas_engine.professor_delegation_api import router as professor_delegation_router
+from atlas_engine.tenant_department_delegations import initialize_department_delegation_schema
+from atlas_engine.department_reporting import initialize_department_report_schema
+from atlas_engine.department_reasoning import DepartmentBossReasoningService
 from atlas_engine.tenant_plan_execution import router as tenant_plan_execution_router
 from atlas_engine.tenant_plan_repository import TenantPlanRepository, TenantPlanNotFound, initialize_tenant_plan_schema
 from atlas_engine.tenant_step_execution_repository import TenantStepExecutionRepository, TenantStepNotFound, initialize_tenant_step_schema
@@ -100,6 +107,12 @@ api = TaskAPI(manager, LocalTaskExecutor("local"), Evaluator, LearningMemory(), 
 async def lifespan(app: FastAPI):
     """Import repository-owned curated references into the persistent local store."""
     app.state.capability_execution_enabled = _capability_execution_enabled_from_environment()
+    # Department bosses are trusted leadership manifests; all operational arms remain planned/disabled until tenant enablement and scopes are provisioned.
+    capability_registry = getattr(app.state, "tenant_capability_registry", None)
+    if capability_registry is None:
+        capability_registry = globals()["app"].state.tenant_capability_registry
+    app.state.department_registry = build_default_department_registry(capability_registry)
+    app.state.department_boss_registry = build_default_department_boss_registry(app.state.department_registry)
     imported = load_bundled_knowledge()
     if storage.get_source("manual-paste") is None:
         register_source("manual-paste", "Manual Research Imports", "manual_paste", access_mode="approval_gated")
@@ -158,6 +171,9 @@ async def lifespan(app: FastAPI):
             logger.info("Professor text reasoning provider configured")
     except Exception:
         logger.error("Professor reasoning provider configuration is invalid; conversation remains disabled")
+    app.state.department_reasoning_service = DepartmentBossReasoningService(
+        getattr(app.state, "conversation_provider", None)
+    )
     yield
     provider = getattr(app.state, "conversation_provider", None)
     if provider is not None:
@@ -167,6 +183,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="AtlasOnePro — Professor Core", lifespan=lifespan)
 app.state.identity_service = None
 app.state.tenant_data_path = None
+app.state.tenant_enabled_department_ids = {}
 app.state.capability_execution_enabled = _capability_execution_enabled_from_environment()
 app.state.tenant_capability_runtime = build_default_capability_runtime()
 app.state.tenant_capability_registry = app.state.tenant_capability_runtime.registry
@@ -182,6 +199,8 @@ app.include_router(tenant_evidence_review_router)
 app.include_router(tenant_approved_sources_router)
 app.include_router(tenant_source_assessments_router)
 app.include_router(professor_conversation_router)
+app.include_router(professor_department_router)
+app.include_router(professor_delegation_router)
 app.include_router(professor_recovery_router)
 app.include_router(professor_memory_router)
 app.include_router(professor_reasoning_audit_router)
@@ -190,6 +209,7 @@ app.include_router(professor_lesson_review_router)
 app.include_router(professor_plan_suggestion_router)
 app.state.conversation_service = ConversationService()
 app.state.conversation_provider = None
+app.state.department_reasoning_service = DepartmentBossReasoningService(None)
 
 
 class TenantPlanStepInput(BaseModel):
@@ -243,6 +263,8 @@ def _initialize_tenant_data_store() -> Optional[str]:
         initialize_reasoning_audit_schema(connection)
         initialize_tenant_lesson_review_schema(connection)
         initialize_tenant_memory_schema(connection)
+        initialize_department_delegation_schema(connection)
+        initialize_department_report_schema(connection)
         connection.commit()
     finally:
         connection.close()
@@ -360,6 +382,15 @@ def professor_chat_ui():
     """Serve the authenticated browser-first Professor conversation workspace."""
     return FileResponse(
         Path(__file__).resolve().parent / "static" / "professor_chat.html",
+        media_type="text/html",
+    )
+
+
+@app.get("/professor/command", include_in_schema=False)
+def professor_command_ui():
+    """Serve the mobile-first department oversight dashboard."""
+    return FileResponse(
+        Path(__file__).resolve().parent / "static" / "professor_command.html",
         media_type="text/html",
     )
 

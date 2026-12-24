@@ -56,6 +56,10 @@ Media output paths are constrained to ATLAS_MEDIA_OUTPUT_DIR. Path traversal and
 
 The repository includes a narrow, verified-identity and tenant-scoped `execute-next` route. It can invoke only application-owned registered handlers after plan readiness, capability scope checks and JSON Schema validation. The current built-in vertical slice includes bounded local arithmetic and read-only Crossref scholarly metadata retrieval, followed by evidence bundling, evaluation and report generation. This is not a general plugin runner: external writes, privileged actions, arbitrary code, task-supplied handlers and unattended dispatch remain unavailable. A process-wide execution kill switch is fail-closed by default; set `ATLAS_CAPABILITY_EXECUTION_ENABLED=true` only in a controlled environment after review. Crossref network work currently runs in-process and is not a substitute for an isolated worker. See [the capability execution boundary](docs/professor-capability-execution-boundary.md).
 
+## Department command centre
+
+The mobile-first department oversight page is served at `/professor/command`. It displays the trusted boss directory, tenant-scoped delegation proposals and recent progress reports. It is a read-only view; department enablement and all work execution remain separately controlled. See [the department command centre guide](docs/professor-department-command-centre.md) for routes, permissions and current limitations.
+
 ## Architecture
 
 See [the Professor orchestration blueprint](docs/professor-orchestration.md) for the verified current boundaries, target octopus/capability model, staged delivery plan and release gates. It is design guidance, not a claim that the future orchestration or integrations are already implemented.

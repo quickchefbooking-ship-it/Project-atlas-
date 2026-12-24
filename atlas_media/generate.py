@@ -5,7 +5,8 @@ import uuid
 from pathlib import Path
 from typing import List, Optional
 
-from PIL import Image, ImageDraw
+import struct
+import zlib
 
 from .audio import collect_media_assets, download_file
 from .video import synthesize_voice
@@ -32,37 +33,34 @@ def _resolve_output_path(output_path: Optional[str], default_name: str) -> Path:
     return resolved
 
 
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    payload = kind + data
+    return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
+
+
 def _local_placeholder(prompt: str, output_path: Path) -> str:
-    """Create a deterministic local visual when no source image is available."""
+    """Create a deterministic PNG fallback using only Python standard-library modules."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     width, height = 1280, 720
-    image = Image.new("RGB", (width, height))
-    pixels = image.load()
+    rows = []
     for y in range(height):
         blend = y / max(height - 1, 1)
+        red, green, blue = int(18 + 30 * blend), int(32 + 42 * blend), int(58 + 65 * blend)
+        row = bytearray([0])
         for x in range(width):
-            pixels[x, y] = (
-                int(18 + 30 * blend),
-                int(32 + 42 * blend),
-                int(58 + 65 * blend),
+            edge = 70 <= x < width - 70 and 70 <= y < height - 70 and (
+                x < 73 or x >= width - 73 or y < 73 or y >= height - 73
             )
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((70, 70, width - 70, height - 70), radius=28, outline=(190, 205, 225), width=3)
-    draw.text((110, 120), "ATLASONEPRO", fill=(235, 240, 248))
-    words = prompt.strip().split()
-    lines, line = [], ""
-    for word in words:
-        candidate = f"{line} {word}".strip()
-        if len(candidate) > 55:
-            lines.append(line)
-            line = word
-        else:
-            line = candidate
-    if line:
-        lines.append(line)
-    for index, text in enumerate(lines[:7]):
-        draw.text((110, 230 + index * 48), text, fill=(255, 255, 255))
-    image.save(output_path, format="PNG")
+            row.extend((190, 205, 225) if edge else (red, green, blue))
+        rows.append(bytes(row))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png = (
+        bytes((137, 80, 78, 71, 13, 10, 26, 10))
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(b"".join(rows), level=6))
+        + _png_chunk(b"IEND", b"")
+    )
+    output_path.write_bytes(png)
     return str(output_path)
 
 
