@@ -23,18 +23,19 @@ class MemoryAwareFixtureProvider:
         if len(self.calls) % 2 == 1:
             text = json.dumps({"steps": [
                 {"step_id": "identify", "objective": "Identify the task"},
-                {"step_id": "answer", "objective": "Give the requested ordered steps", "depends_on": ["identify"]},
+                {"step_id": "answer", "objective": "Explain a safe code change and verify it using ordered steps", "depends_on": ["identify"]},
             ]})
         else:
             prompt = conversation.messages[0].content
             if "Give the answer as three numbered steps" in prompt:
                 text = (
+                    "Explain a safe code change and verify it: "
                     "1. Inspect the current state. "
                     "2. Make the smallest safe change. "
                     "3. Run the tests and report the result."
                 )
             else:
-                text = "Inspect the current state and make a safe change."
+                text = "Explain a safe code change and verify it by inspecting the current state."
         return ConversationOutput(text=text, provider="fixture", model="fixture-v1")
 
 
