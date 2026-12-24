@@ -13,4 +13,4 @@ def test_local_placeholder_writes_valid_png_without_pillow(tmp_path):
     assert data[12:16] == b"IHDR"
     width, height = struct.unpack(">II", data[16:24])
     assert (width, height) == (1280, 720)
-    assert data[-8:] == bytes((0, 0, 0, 0, 73, 69, 78, 68))
+    assert data[-12:] == bytes((0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130))
