@@ -1,0 +1,54 @@
+name: Professor owner approval reference tests
+
+on:
+  pull_request:
+    paths:
+      - "atlas_engine/identity_policy.py"
+      - "atlas_engine/professor_owner_approval.py"
+      - "tests/test_professor_owner_approval.py"
+      - "atlas_engine/professor_approval_ledger.py"
+      - "tests/test_professor_approval_ledger.py"
+      - "atlas_engine/professor_owner_approval_api.py"
+      - "app.py"
+      - "tests/test_professor_owner_approval_api.py"
+      - "atlas_engine/tenant_plan_approval.py"
+      - "atlas_engine/tenant_plan_lifecycle.py"
+      - "atlas_engine/tenant_plan_repository.py"
+      - "atlas_engine/plan_contract.py"
+      - "atlas_engine/plan_repository.py"
+      - "tests/test_tenant_plan_approval.py"
+      - "tests/test_tenant_plan_lifecycle.py"
+      - "atlas_engine/dispatch_planner.py"
+      - "tests/test_dispatch_planner.py"
+      - ".github/workflows/professor-owner-approval-tests.yml"
+      - "requirements.txt"
+  push:
+    branches:
+      - "atlas/professor-owner-approval-reference-v1-2026-12-21"
+      - "atlas/professor-deterministic-dispatch-preview-v1-2026-12-21"
+    paths:
+      - "atlas_engine/identity_policy.py"
+      - "atlas_engine/professor_owner_approval.py"
+      - "tests/test_professor_owner_approval.py"
+      - "atlas_engine/dispatch_planner.py"
+      - "tests/test_dispatch_planner.py"
+      - ".github/workflows/professor-owner-approval-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  owner-approval-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project test dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Run Professor approval and dispatch-planner tests
+        run: python -m pytest -q tests/test_professor_owner_approval.py tests/test_professor_approval_ledger.py tests/test_professor_owner_approval_api.py tests/test_tenant_plan_approval.py tests/test_tenant_plan_lifecycle.py tests/test_dispatch_planner.py
