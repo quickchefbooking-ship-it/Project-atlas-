@@ -69,6 +69,10 @@ from atlas_engine.professor_evaluation_api import router as professor_evaluation
 from atlas_engine.tenant_lesson_review import initialize_tenant_lesson_review_schema
 from atlas_engine.professor_lesson_review_api import router as professor_lesson_review_router
 from atlas_engine.professor_conversation_api import router as professor_conversation_router
+from atlas_engine.professor_cycle_ledger import initialize_professor_cycle_ledger_schema
+from atlas_engine.professor_cycle_ledger_api import router as professor_cycle_ledger_router
+from atlas_engine.professor_approval_ledger import initialize_owner_approval_ledger
+from atlas_engine.professor_owner_approval_api import router as professor_owner_approval_router
 from atlas_engine.professor_plan_suggestion_api import router as professor_plan_suggestion_router
 from atlas_engine.tenant_approved_sources import initialize_tenant_approved_source_schema
 from atlas_engine.tenant_source_assessments import initialize_tenant_source_assessment_schema
@@ -201,6 +205,8 @@ app.include_router(tenant_source_assessments_router)
 app.include_router(professor_conversation_router)
 app.include_router(professor_department_router)
 app.include_router(professor_delegation_router)
+app.include_router(professor_cycle_ledger_router)
+app.include_router(professor_owner_approval_router)
 app.include_router(professor_recovery_router)
 app.include_router(professor_memory_router)
 app.include_router(professor_reasoning_audit_router)
@@ -265,6 +271,8 @@ def _initialize_tenant_data_store() -> Optional[str]:
         initialize_tenant_memory_schema(connection)
         initialize_department_delegation_schema(connection)
         initialize_department_report_schema(connection)
+        initialize_professor_cycle_ledger_schema(connection)
+        initialize_owner_approval_ledger(connection)
         connection.commit()
     finally:
         connection.close()
