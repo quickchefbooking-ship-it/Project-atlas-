@@ -16,6 +16,10 @@ from .tenant_department_delegations import (
     DelegationNotFound,
     TenantDepartmentDelegationRepository,
 )
+from .tenant_professor_memory import (
+    TenantProfessorMemoryRepository,
+    initialize_tenant_memory_schema,
+)
 
 router = APIRouter()
 
@@ -118,7 +122,20 @@ def create_department_boss_brief(
         boss = bosses.get(delegation["boss_id"])
         if boss is None:
             raise HTTPException(status_code=503, detail="The delegation's department boss is unavailable.")
-        brief = service.prepare_brief(boss=boss, delegation=delegation)
+        # Checkpoint 3 learning-to-department loop: only owner-approved,
+        # unexpired trusted memory may inform a department brief, and only
+        # when the verified principal holds memory:read. Without that scope
+        # the brief proceeds lesson-free rather than widening access.
+        approved_memory: tuple[dict, ...] = ()
+        if "memory:read" in principal.scopes:
+            initialize_tenant_memory_schema(connection)
+            query = (delegation["task"] + " " + delegation["desired_outcome"])[:1000]
+            approved_memory = TenantProfessorMemoryRepository(
+                connection, principal
+            ).retrieve(query, limit=5)
+        brief = service.prepare_brief(
+            boss=boss, delegation=delegation, approved_memory=approved_memory
+        )
         return {
             "status": brief.status,
             "brief": {
@@ -127,6 +144,15 @@ def create_department_boss_brief(
                 "text": brief.text,
                 "provider": brief.provider,
                 "model": brief.model,
+                "lesson_provenance": list(brief.lesson_provenance),
+                "memory_conflicts": [
+                    {
+                        "first_id": conflict.first_id,
+                        "second_id": conflict.second_id,
+                        "reason": conflict.reason,
+                    }
+                    for conflict in brief.memory_conflicts
+                ],
             },
             "execution_enabled": False,
             "external_actions_enabled": False,
