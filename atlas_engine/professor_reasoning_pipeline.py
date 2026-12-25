@@ -58,6 +58,11 @@ class ProfessorReasoningResult:
     model: str | None
     execution_enabled: bool = False
     memory_proposal_ids: tuple[str, ...] = ()
+    # True when the provider's decomposition was invalid after one repair
+    # retry and a deterministic fallback blueprint was used instead. Small
+    # local models often fail strict JSON; degrading beats erroring, but the
+    # substitution is always labelled, never silent.
+    decomposition_fallback: bool = False
 
 
 def _parse_blueprint(raw: str) -> tuple[ReasoningStep, ...]:
@@ -300,8 +305,40 @@ class ProfessorReasoningPipeline:
                 ConversationMessage("user", "Create the structured reasoning decomposition now."),
             ),
         ))
-        steps = _parse_blueprint(plan_output.text)
-        blueprint = build_reasoning_blueprint(preparation, steps)
+        decomposition_fallback = False
+        try:
+            blueprint = build_reasoning_blueprint(
+                preparation, _parse_blueprint(plan_output.text))
+        except Exception:
+            # One repair retry with explicit feedback, then deterministic
+            # fallback. Provider failure itself still raises via
+            # _provider_response; only invalid decomposition degrades.
+            repair_output = _provider_response(self._provider, ConversationInput(
+                conversation_id=uuid.uuid4().hex,
+                user_id="professor-internal",
+                messages=(
+                    ConversationMessage("system", plan_prompt),
+                    ConversationMessage(
+                        "user",
+                        "Your previous decomposition was invalid. Return ONLY "
+                        'valid JSON: {"steps":[{"step_id":"step_1",'
+                        '"objective":"...","depends_on":[]}]} with unique '
+                        "step_id values and depends_on containing only other "
+                        "step_id values from the same list."),
+                ),
+            ))
+            try:
+                blueprint = build_reasoning_blueprint(
+                    preparation, _parse_blueprint(repair_output.text))
+            except Exception:
+                decomposition_fallback = True
+                blueprint = build_reasoning_blueprint(preparation, (
+                    ReasoningStep(step_id="step_1",
+                                  objective="Identify the task and its constraints"),
+                    ReasoningStep(step_id="step_2",
+                                  objective=frame.task[:200],
+                                  depends_on=("step_1",)),
+                ))
 
         evidence_citations = json.dumps([{"document_id": doc_id} for doc_id in blueprint.evidence_document_ids])
         answer_prefix = (
@@ -343,9 +380,11 @@ class ProfessorReasoningPipeline:
                 preparation=preparation, blueprint=blueprint, critique=critique,
                 status="held_for_review", provider=answer_output.provider,
                 model=answer_output.model, memory_proposal_ids=memory_ids,
+                decomposition_fallback=decomposition_fallback,
             )
         return ProfessorReasoningResult(
             answer=answer, preparation=preparation, blueprint=blueprint,
             critique=critique, status="ready", provider=answer_output.provider,
             model=answer_output.model, memory_proposal_ids=memory_ids,
+            decomposition_fallback=decomposition_fallback,
         )

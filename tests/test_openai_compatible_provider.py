@@ -178,3 +178,28 @@ def test_environment_configuration_is_opt_in_and_bounded():
     assert config.timeout_seconds == 12
     assert config.max_response_chars == 8000
     assert config.api_key is None
+
+
+def test_provider_sampling_controls_are_optional_bounded_and_sent():
+    config = load_provider_from_environment({
+        "ATLAS_LLM_PROVIDER": "openai_compatible",
+        "ATLAS_LLM_CHAT_COMPLETIONS_URL": "http://127.0.0.1:11434/v1/chat/completions",
+        "ATLAS_LLM_MODEL": "qwen2.5:0.5b",
+        "ATLAS_LLM_TEMPERATURE": "0",
+        "ATLAS_LLM_SEED": "42",
+        "ATLAS_LLM_MAX_TOKENS": "512",
+    })
+    assert (config.temperature, config.seed, config.max_tokens) == (0.0, 42, 512)
+    seen = {}
+    def handler(request):
+        seen["body"] = request.read().decode("utf-8")
+        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": "ok"}}]})
+    provider = OpenAICompatibleConversationProvider(
+        config, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    provider.respond(sample_conversation())
+    assert '"temperature":0.0' in seen["body"]
+    assert '"seed":42' in seen["body"]
+    assert '"max_tokens":512' in seen["body"]
+    with pytest.raises(ValueError):
+        OpenAICompatibleConfig(endpoint_url="http://127.0.0.1:11434/v1/chat/completions",
+                               model="m", temperature=3)

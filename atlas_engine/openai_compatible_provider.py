@@ -34,6 +34,11 @@ class OpenAICompatibleConfig:
     max_response_chars: int = 12_000
     max_response_bytes: int = 64_000
     max_request_bytes: int = 32_000
+    # Optional sampling controls for reproducible evaluation (e.g. temperature
+    # 0 with a fixed seed). Unset preserves provider-default behaviour.
+    temperature: float | None = None
+    seed: int | None = None
+    max_tokens: int | None = None
 
     def __post_init__(self) -> None:
         parsed = urlsplit(self.endpoint_url)
@@ -67,6 +72,18 @@ class OpenAICompatibleConfig:
             raise ValueError("Provider response byte limit is invalid.")
         if not 1_024 <= self.max_request_bytes <= 64_000:
             raise ValueError("Provider request byte limit is invalid.")
+        if self.temperature is not None and (
+            not math.isfinite(self.temperature) or not 0 <= self.temperature <= 2
+        ):
+            raise ValueError("Provider temperature must be between 0 and 2.")
+        if self.seed is not None and (
+            type(self.seed) is not int or not 0 <= self.seed <= 2**31 - 1
+        ):
+            raise ValueError("Provider seed must be a bounded non-negative integer.")
+        if self.max_tokens is not None and (
+            type(self.max_tokens) is not int or not 1 <= self.max_tokens <= 4_096
+        ):
+            raise ValueError("Provider max_tokens must be between 1 and 4096.")
 
 
 def load_provider_from_environment(
@@ -86,6 +103,12 @@ def load_provider_from_environment(
     try:
         timeout = float(values.get("ATLAS_LLM_TIMEOUT_SECONDS", "20"))
         response_chars = int(values.get("ATLAS_LLM_MAX_RESPONSE_CHARS", "12000"))
+        temperature_raw = values.get("ATLAS_LLM_TEMPERATURE", "").strip()
+        seed_raw = values.get("ATLAS_LLM_SEED", "").strip()
+        max_tokens_raw = values.get("ATLAS_LLM_MAX_TOKENS", "").strip()
+        temperature = float(temperature_raw) if temperature_raw else None
+        seed = int(seed_raw) if seed_raw else None
+        max_tokens = int(max_tokens_raw) if max_tokens_raw else None
     except (TypeError, ValueError):
         raise ValueError("Provider timeout and response limit must be valid numbers.") from None
     return OpenAICompatibleConfig(
@@ -94,6 +117,9 @@ def load_provider_from_environment(
         api_key=values.get("ATLAS_LLM_API_KEY") or None,
         timeout_seconds=timeout,
         max_response_chars=response_chars,
+        temperature=temperature,
+        seed=seed,
+        max_tokens=max_tokens,
     )
 
 
@@ -124,6 +150,12 @@ class OpenAICompatibleConversationProvider:
             ],
             "stream": False,
         }
+        if self.config.temperature is not None:
+            payload["temperature"] = self.config.temperature
+        if self.config.seed is not None:
+            payload["seed"] = self.config.seed
+        if self.config.max_tokens is not None:
+            payload["max_tokens"] = self.config.max_tokens
         encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if len(encoded) > self.config.max_request_bytes:
             raise ReasoningProviderError("Conversation exceeds the configured provider request limit.")
