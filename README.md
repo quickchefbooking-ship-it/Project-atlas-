@@ -106,6 +106,33 @@ Open `/professor/sources` in the running AtlasOnePro instance to use the browser
 - POST /media/generate-image
 - POST /media/generate-video
 
+## Supervised Professor task worker (experimental)
+
+A separate sequential dispatcher is available as `python -m atlas_engine.professor_worker`.
+It is deliberately opt-in and exits without dispatching work unless
+`ATLAS_AUTOPILOT_ENABLED=true` is explicitly set in the process environment.
+Use it only in a controlled local development environment while reviewing this
+feature. It polls the existing task manager and delegates each pending task to
+the existing `TaskAPI.run_task` path, which owns the atomic lease, heartbeat,
+cancellation, bounded executor and evaluation persistence. It does not create a
+second queue, execute arbitrary code, or enable external actions.
+
+Configuration:
+- `ATLAS_AUTOPILOT_ENABLED=false` (default): worker dispatch disabled.
+- `ATLAS_AUTOPILOT_ENABLED=true`: opt in to sequential dispatch.
+- `ATLAS_WORKER_POLL_SECONDS` and `ATLAS_WORKER_MAX_TASKS_PER_CYCLE` are
+  reserved for future configuration; the current implementation uses safe
+  in-code defaults (3 seconds and 5 tasks per cycle).
+
+This first worker is experimental: its status snapshot is process-local, not a
+durable cross-process heartbeat; the current TaskAPI creates a per-attempt
+worker identity; it does not claim department plans or durable retry schedules;
+and it is not a production 24/7 supervisor. Keep the global capability execution
+gate fail-closed and do not use this worker for financial, payment, publishing,
+deployment or other external side effects. A persistent worker registry,
+global pause/kill control, supervisor/restart policy, durable health endpoint and
+multi-worker lease tests remain required before hosted operation.
+
 ## Recovery, cancellation and retry boundaries
 
 Task attempts use durable SQLite leases and fencing tokens. An expired lease is moved to `recovery_required`; it is never automatically replayed. Recovery decisions require an authenticated operator route and explicit safety/reconciliation attestations.
