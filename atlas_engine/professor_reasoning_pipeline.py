@@ -19,6 +19,7 @@ from .cognitive_kernel import (
     CognitiveRequest,
     prepare_for_reasoning,
 )
+from .memory_conflict import conflict_notice, detect_memory_conflicts
 from .professor_reasoning_cycle import (
     CritiqueResult,
     ReasoningBlueprint,
@@ -58,6 +59,13 @@ class ProfessorReasoningResult:
     model: str | None
     execution_enabled: bool = False
     memory_proposal_ids: tuple[str, ...] = ()
+    # True when the provider's decomposition was invalid after one repair
+    # retry and a deterministic fallback blueprint was used instead. Small
+    # local models often fail strict JSON; degrading beats erroring, but the
+    # substitution is always labelled, never silent.
+    decomposition_fallback: bool = False
+    # Deterministically detected conflicts among approved memories.
+    memory_conflicts: tuple = ()
 
 
 def _parse_blueprint(raw: str) -> tuple[ReasoningStep, ...]:
@@ -274,7 +282,14 @@ class ProfessorReasoningPipeline:
             )
 
         evidence_context = preparation.evidence_context or "No approved evidence was retrieved."
+        memory_conflicts = detect_memory_conflicts(safe_memory)
         memory_context = _format_memory_context(safe_memory)
+        if memory_conflicts:
+            memory_context = (
+                "DETECTED CONFLICT: " + conflict_notice(memory_conflicts)
+                + " State this uncertainty in your answer and ask which "
+                "applies; do not silently choose.\n" + memory_context
+            )
         plan_prefix = (
             "You are THE PROFESSOR's planning stage. Return ONLY valid JSON with exactly "
             '{"steps":[{"step_id":"step_1","objective":"...","depends_on":[]}]} . '
@@ -300,8 +315,40 @@ class ProfessorReasoningPipeline:
                 ConversationMessage("user", "Create the structured reasoning decomposition now."),
             ),
         ))
-        steps = _parse_blueprint(plan_output.text)
-        blueprint = build_reasoning_blueprint(preparation, steps)
+        decomposition_fallback = False
+        try:
+            blueprint = build_reasoning_blueprint(
+                preparation, _parse_blueprint(plan_output.text))
+        except Exception:
+            # One repair retry with explicit feedback, then deterministic
+            # fallback. Provider failure itself still raises via
+            # _provider_response; only invalid decomposition degrades.
+            repair_output = _provider_response(self._provider, ConversationInput(
+                conversation_id=uuid.uuid4().hex,
+                user_id="professor-internal",
+                messages=(
+                    ConversationMessage("system", plan_prompt),
+                    ConversationMessage(
+                        "user",
+                        "Your previous decomposition was invalid. Return ONLY "
+                        'valid JSON: {"steps":[{"step_id":"step_1",'
+                        '"objective":"...","depends_on":[]}]} with unique '
+                        "step_id values and depends_on containing only other "
+                        "step_id values from the same list."),
+                ),
+            ))
+            try:
+                blueprint = build_reasoning_blueprint(
+                    preparation, _parse_blueprint(repair_output.text))
+            except Exception:
+                decomposition_fallback = True
+                blueprint = build_reasoning_blueprint(preparation, (
+                    ReasoningStep(step_id="step_1",
+                                  objective="Identify the task and its constraints"),
+                    ReasoningStep(step_id="step_2",
+                                  objective=frame.task[:200],
+                                  depends_on=("step_1",)),
+                ))
 
         evidence_citations = json.dumps([{"document_id": doc_id} for doc_id in blueprint.evidence_document_ids])
         answer_prefix = (
@@ -335,6 +382,13 @@ class ProfessorReasoningPipeline:
         answer = answer_output.text
         if len(answer) > MAX_PIPELINE_OUTPUT_CHARS:
             raise ReasoningPipelineError("Professor's answer exceeded the delivery limit.")
+        if memory_conflicts and not any(
+            w in answer.casefold()
+            for w in ("conflict", "uncertain", "clarify", "which applies")
+        ):
+            answer = conflict_notice(memory_conflicts) + "\n\n" + answer
+            if len(answer) > MAX_PIPELINE_OUTPUT_CHARS:
+                answer = answer[:MAX_PIPELINE_OUTPUT_CHARS]
         critique = critique_answer(preparation, blueprint, answer)
         if not critique.accepted_for_delivery:
             return ProfessorReasoningResult(
@@ -343,9 +397,13 @@ class ProfessorReasoningPipeline:
                 preparation=preparation, blueprint=blueprint, critique=critique,
                 status="held_for_review", provider=answer_output.provider,
                 model=answer_output.model, memory_proposal_ids=memory_ids,
+                decomposition_fallback=decomposition_fallback,
+                memory_conflicts=memory_conflicts,
             )
         return ProfessorReasoningResult(
             answer=answer, preparation=preparation, blueprint=blueprint,
             critique=critique, status="ready", provider=answer_output.provider,
             model=answer_output.model, memory_proposal_ids=memory_ids,
+            decomposition_fallback=decomposition_fallback,
+            memory_conflicts=memory_conflicts,
         )

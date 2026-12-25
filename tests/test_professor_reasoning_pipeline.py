@@ -427,3 +427,27 @@ def test_pipeline_rejects_evidence_limits_outside_the_bounded_range():
             evidence_limit=4,
         )
     assert provider.calls == []
+
+
+class BadJsonProvider:
+    name = "bad-json-fixture"
+    def __init__(self):
+        self.calls = []
+    def respond(self, conversation):
+        self.calls.append(conversation)
+        if len(self.calls) <= 2:
+            text = '{"steps":[{"step_id":"step_1","objective":"x","depends_on[]":[]}]}'
+        else:
+            text = "Explain the architecture: intake first, then reasoning, then critique."
+        return ConversationOutput(text=text, provider="fixture", model="fixture-v1")
+
+
+def test_pipeline_falls_back_labelled_when_decomposition_stays_invalid():
+    provider = BadJsonProvider()
+    result = ProfessorReasoningPipeline(provider).run(
+        CognitiveRequest(task="Explain the architecture"),
+        retrieve_evidence=False,
+    )
+    assert result.decomposition_fallback is True
+    assert result.blueprint.ordered_step_ids == ("step_1", "step_2")
+    assert len(provider.calls) == 3  # plan, one repair retry, answer
