@@ -201,7 +201,7 @@ def test_feedback_is_reviewed_approved_then_used_by_department_boss(tmp_path):
     ).fetchall()
     assert [row["decision"] for row in decisions] == ["approved"]
     review = db.execute(
-        "SELECT decision FROM tenant_lesson_review_decisions WHERE candidate_id=?",
+        "SELECT decision FROM tenant_lesson_candidate_decisions WHERE candidate_id=?",
         (candidate_id,),
     ).fetchone()
     assert review is not None
