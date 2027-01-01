@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from .capability_runtime import CapabilityExecutionError, CapabilityRuntime
+from .professor_paper_trading import PAPER_PREFLIGHT_CAPABILITY
 from .http_identity import require_verified_principal
 from .identity_policy import AuthorizationDenied, authorize_tenant_resource
 from .orchestration_coordinator import preview_plan
@@ -28,6 +29,17 @@ from .tenant_plan_cancellation import (
 )
 
 router = APIRouter()
+
+
+def _execution_metadata(plan):
+    """Keep paper preflight reports distinct from order/execution authority."""
+    paper_only = any(
+        step.capability == PAPER_PREFLIGHT_CAPABILITY for step in plan.steps
+    )
+    return (
+        {"execution_enabled": False, "paper_only": True}
+        if paper_only else {"execution_enabled": True}
+    )
 
 
 class CancelTenantPlanRequest(BaseModel):
@@ -53,7 +65,7 @@ def _finalize_requested_cancellation(plans, steps, cancellations, plan_id: str):
             "plan_id": plan_id,
             "plan_state": plan.state.value,
             "step_states": states,
-            "execution_enabled": True,
+            **_execution_metadata(plan),
             "next_action": (
                 "An already-claimed step may finish; no additional steps will be claimed."
             ),
@@ -73,7 +85,7 @@ def _finalize_requested_cancellation(plans, steps, cancellations, plan_id: str):
             "plan_id": plan_id,
             "plan_state": plan.state.value,
             "step_states": states,
-            "execution_enabled": True,
+            **_execution_metadata(plan),
             "next_action": (
                 "Operator review is required for an uncertain expired lease; no automatic replay is performed."
                 if recovery_required else None
@@ -84,7 +96,7 @@ def _finalize_requested_cancellation(plans, steps, cancellations, plan_id: str):
         "status": "already_terminal",
         "plan_id": plan_id,
         "plan_state": plan.state.value,
-        "execution_enabled": True,
+        **_execution_metadata(plan),
         "next_action": None,
     }
 
@@ -239,14 +251,15 @@ def execute_next_tenant_professor_step(
                     raise
                 return {
                     "status": "completed", "plan_id": plan_id,
-                    "plan_state": completed.state.value, "execution_enabled": True,
+                    "plan_state": completed.state.value,
+                    **_execution_metadata(completed),
                 }
             if states.intersection({"failed", "recovery_required", "cancelled"}):
                 return {
                     "status": "blocked", "plan_id": plan_id,
                     "plan_state": plan.state.value,
                     "step_states": {item.step_id: item.state for item in records},
-                    "execution_enabled": True,
+                    **_execution_metadata(plan),
                     "next_action": "Operator review is required; no automatic replay is performed.",
                 }
             raise HTTPException(status_code=409, detail="No dependency-ready step is available.")
@@ -304,10 +317,12 @@ def execute_next_tenant_professor_step(
             # Capability-specific input mapping is derived from the trusted
             # registered schema. The plan objective is data, never executable code.
             dependency_outputs = steps.dependency_results(plan_id, step.step_id)
-            capability_input = runtime.input_for_objective(
-                step.capability, version, step.objective,
-                dependency_outputs=dependency_outputs,
-            )
+            capability_input = step.input_payload()
+            if capability_input is None:
+                capability_input = runtime.input_for_objective(
+                    step.capability, version, step.objective,
+                    dependency_outputs=dependency_outputs,
+                )
             # The committed reservation is a hard precondition for dispatch.
             # If its transaction fails, runtime.execute is never reached.
             audit = TenantExecutionAuditRepository(connection, principal)
@@ -339,6 +354,7 @@ def execute_next_tenant_professor_step(
             result = runtime.execute(
                 step.capability, version, capability_input,
                 timeout_seconds=step.timeout_seconds,
+                context={"principal": principal, "connection": connection},
             )
             audit.record_outcome(
                 reservation_event_id, event_type="handler_succeeded", output=result
@@ -382,7 +398,7 @@ def execute_next_tenant_professor_step(
                 "status": "failed", "plan_id": plan_id, "step_id": lease.step_id,
                 "plan_state": PlanState.FAILED.value,
                 "error_code": "capability_execution_failed",
-                "execution_enabled": True,
+                **_execution_metadata(plan),
             }
 
         cancellation_result = _finalize_requested_cancellation(
@@ -424,7 +440,7 @@ def execute_next_tenant_professor_step(
             "step_state": record.state,
             "result": record.result,
             "plan_state": plan_state,
-            "execution_enabled": True,
+            **_execution_metadata(plan),
             "next_action": None if all_succeeded else "Call execute-next again for the next dependency-ready step.",
         }
     except AuthorizationDenied:

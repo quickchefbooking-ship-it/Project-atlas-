@@ -120,6 +120,7 @@ class CapabilityDefinition:
     side_effects: bool = False
     timeout_seconds: int = 10
     approval_required: bool = False
+    requires_structured_input: bool = False
     idempotency_key_scope: str | None = None
     retry_contract: CapabilityRetryContract | None = None
 
@@ -130,8 +131,12 @@ class CapabilityDefinition:
             raise ValueError("Capability version is required.")
         if self.risk_class not in _ALLOWED_RISK_CLASSES:
             raise ValueError("Unsupported capability risk class.")
-        if type(self.side_effects) is not bool or type(self.approval_required) is not bool:
-            raise ValueError("Capability side-effect and approval flags must be booleans.")
+        if (
+            type(self.side_effects) is not bool
+            or type(self.approval_required) is not bool
+            or type(self.requires_structured_input) is not bool
+        ):
+            raise ValueError("Capability policy flags must be booleans.")
         if isinstance(self.timeout_seconds, bool) or not isinstance(self.timeout_seconds, int) or not 1 <= self.timeout_seconds <= 30:
             raise ValueError("Capability timeout must be between 1 and 30 seconds.")
         if not isinstance(self.required_scopes, (list, tuple)) or any(

@@ -18,6 +18,10 @@ from .evidence_engine import build_evidence_bundle
 from .evidence_evaluation import evaluate_evidence_bundle
 from .professor_report import build_professor_report
 from .public_research_adapters import PublicSourceError, search_crossref_works
+from .professor_paper_trading import (
+    build_paper_preflight_definition,
+    paper_strategy_preflight,
+)
 
 
 class CapabilityExecutionError(RuntimeError):
@@ -29,20 +33,31 @@ class CapabilityRuntime:
         self,
         registry: CapabilityRegistry,
         handlers: Mapping[tuple[str, str], Callable[[dict[str, Any], float], dict[str, Any]]],
+        *,
+        context_handlers: Mapping[
+            tuple[str, str],
+            Callable[[dict[str, Any], float, Mapping[str, Any]], dict[str, Any]],
+        ] | None = None,
     ) -> None:
         if not isinstance(registry, CapabilityRegistry):
             raise TypeError("A trusted CapabilityRegistry is required.")
         copied = dict(handlers)
-        if any(registry.get(name, version) is None for name, version in copied):
+        contextual = dict(context_handlers or {})
+        if any(registry.get(name, version) is None for name, version in (*copied, *contextual)):
             raise ValueError("Every handler must have a matching trusted capability definition.")
+        if set(copied).intersection(contextual):
+            raise ValueError("A capability can have only one trusted handler.")
         self.registry = registry
         self._handlers = MappingProxyType(copied)
+        self._context_handlers = MappingProxyType(contextual)
 
     def input_for_objective(self, capability: str, version: str, objective: str, *, dependency_outputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Map trusted plan text or completed dependency outputs to a registered input."""
         definition = self.registry.get(capability, version)
         if definition is None:
             raise CapabilityExecutionError("Capability is not installed.")
+        if definition.requires_structured_input:
+            raise CapabilityExecutionError("Capability requires explicit structured input parameters.")
         properties = definition.input_schema.get("properties", {})
         required = definition.input_schema.get("required", ())
         if capability == "research.evidence.bundle":
@@ -111,10 +126,12 @@ class CapabilityRuntime:
     def execute(
         self, capability: str, version: str, payload: dict[str, Any], *,
         timeout_seconds: int | None = None,
+        context: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         definition = self.registry.get(capability, version)
         handler = self._handlers.get((capability, version))
-        if definition is None or handler is None:
+        context_handler = self._context_handlers.get((capability, version))
+        if definition is None or (handler is None and context_handler is None):
             raise CapabilityExecutionError("Capability is not installed.")
         definition.validate_input(payload)
         budget = definition.timeout_seconds
@@ -124,7 +141,12 @@ class CapabilityRuntime:
             budget = min(budget, timeout_seconds)
         deadline = time.monotonic() + budget
         try:
-            result = handler(payload, deadline)
+            if context_handler is not None:
+                if not isinstance(context, Mapping):
+                    raise PermissionError("Trusted execution context is required.")
+                result = context_handler(payload, deadline, context)
+            else:
+                result = handler(payload, deadline)
             if time.monotonic() >= deadline:
                 raise TimeoutError("Capability execution deadline exceeded.")
             definition.validate_output(result)
@@ -403,7 +425,8 @@ def build_default_capability_runtime() -> CapabilityRuntime:
         timeout_seconds=10,
         approval_required=False,
     )
-    registry = CapabilityRegistry((math, research, evidence, evaluation, report))
+    paper_preflight = build_paper_preflight_definition()
+    registry = CapabilityRegistry((math, research, evidence, evaluation, report, paper_preflight))
     return CapabilityRuntime(
         registry,
         {
@@ -412,5 +435,8 @@ def build_default_capability_runtime() -> CapabilityRuntime:
             evidence.identity: _evidence_bundle,
             evaluation.identity: _evidence_evaluate,
             report.identity: _professor_report,
+        },
+        context_handlers={
+            paper_preflight.identity: paper_strategy_preflight,
         },
     )

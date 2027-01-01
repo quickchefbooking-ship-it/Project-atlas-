@@ -19,6 +19,7 @@ class StepReadiness(str, Enum):
     BLOCKED_MISSING_CAPABILITY = "blocked_missing_capability"
     BLOCKED_RISK_MISMATCH = "blocked_risk_mismatch"
     BLOCKED_SCOPE_MISMATCH = "blocked_scope_mismatch"
+    BLOCKED_INPUT_MISMATCH = "blocked_input_mismatch"
     BLOCKED_DEPENDENCY = "blocked_dependency"
     APPROVAL_UNVERIFIED = "approval_unverified"
 
@@ -146,6 +147,25 @@ def preview_plan(
                 StepReadiness.BLOCKED_SCOPE_MISMATCH, tuple(reasons),
             )
             continue
+
+        input_payload = step.input_payload()
+        if definition.requires_structured_input and input_payload is None:
+            previews[step_id] = StepPreview(
+                step_id, step.capability, definition.version,
+                StepReadiness.BLOCKED_INPUT_MISMATCH,
+                ("This capability requires explicit structured input parameters.",),
+            )
+            continue
+        if input_payload is not None:
+            try:
+                definition.validate_input(input_payload)
+            except ValueError:
+                previews[step_id] = StepPreview(
+                    step_id, step.capability, definition.version,
+                    StepReadiness.BLOCKED_INPUT_MISMATCH,
+                    ("Structured input does not match the registered capability schema.",),
+                )
+                continue
 
         if (
             definition.approval_required

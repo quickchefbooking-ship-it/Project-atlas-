@@ -6,14 +6,41 @@ and an authorized capability executor are supplied by the application.
 """
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import Mapping
+from types import MappingProxyType
+from typing import Any, Mapping
 
 
 MAX_PLAN_STEPS = 64
 MAX_PLAN_TEXT = 2_000
 MAX_DEPENDENCIES_PER_STEP = 16
+MAX_PLAN_INPUT_BYTES = 16 * 1024
+
+
+def _freeze_json(value: Any) -> Any:
+    """Copy structured inputs into immutable, finite JSON values."""
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise PlanValidationError("input_parameters object keys must be strings.")
+        return MappingProxyType({key: _freeze_json(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_json(item) for item in value)
+    if value is None or type(value) in (str, int, bool):
+        return value
+    if type(value) is float and math.isfinite(value):
+        return value
+    raise PlanValidationError("input_parameters must contain finite JSON values.")
+
+
+def _thaw_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_json(item) for item in value]
+    return value
 
 
 class PlanValidationError(ValueError):
@@ -51,6 +78,7 @@ class PlanStep:
     timeout_seconds: int = 30
     resource_budget: int = 1
     capability_version: str | None = None
+    input_parameters: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         for value, label in (
@@ -86,6 +114,27 @@ class PlanStep:
             or len(self.capability_version) > 64
         ):
             raise PlanValidationError("capability_version must be a non-empty string of at most 64 characters.")
+        if self.input_parameters is not None:
+            if not isinstance(self.input_parameters, Mapping):
+                raise PlanValidationError("input_parameters must be a JSON object.")
+            try:
+                encoded = json.dumps(
+                    _thaw_json(self.input_parameters),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    separators=(",", ":"),
+                )
+            except (TypeError, ValueError, RecursionError, UnicodeError):
+                raise PlanValidationError("input_parameters must contain finite JSON values.") from None
+            if len(encoded.encode("utf-8")) > MAX_PLAN_INPUT_BYTES:
+                raise PlanValidationError("input_parameters exceeds the 16-KiB limit.")
+            object.__setattr__(self, "input_parameters", _freeze_json(self.input_parameters))
+
+    def input_payload(self) -> dict[str, Any] | None:
+        """Return a detached JSON object for schema validation and execution."""
+        if self.input_parameters is None:
+            return None
+        return _thaw_json(self.input_parameters)
 
 
 @dataclass(frozen=True)

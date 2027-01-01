@@ -230,6 +230,7 @@ class TenantPlanStepInput(BaseModel):
     timeout_seconds: int = Field(default=30, ge=1, le=900)
     resource_budget: int = Field(default=1, ge=1, le=100)
     capability_version: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    input_parameters: Optional[dict[str, Any]] = None
 
 
 class TenantPlanCreateInput(BaseModel):
@@ -613,6 +614,7 @@ def create_tenant_professor_plan(
                     timeout_seconds=item.timeout_seconds,
                     resource_budget=item.resource_budget,
                     capability_version=item.capability_version,
+                    input_parameters=item.input_parameters,
                 )
                 for item in payload.steps
             ),

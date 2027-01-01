@@ -68,6 +68,7 @@ def _encode_plan(plan: ProfessorPlan) -> str:
                 "timeout_seconds": step.timeout_seconds,
                 "resource_budget": step.resource_budget,
                 "capability_version": step.capability_version,
+                "input_parameters": step.input_payload(),
             }
             for step in plan.steps
         ],
@@ -89,6 +90,7 @@ def _decode_plan(raw: str) -> ProfessorPlan:
             timeout_seconds=item["timeout_seconds"],
             resource_budget=item["resource_budget"],
             capability_version=item.get("capability_version"),
+            input_parameters=item.get("input_parameters"),
         )
         for item in payload["steps"]
     )
