@@ -106,4 +106,52 @@ There is no automatic promotion to live execution and no self-approval.
 4. Verify a commercially permitted data source before any real market data is used.
 5. Obtain explicit owner approval before any broker connection or live execution work; live execution is outside the current scope.
 
-**Current state:** Professor research, approved-memory retrieval, independent candidate review and the paper-only contract exist in draft PR #129. The actual paper-engine runtime connection remains a future integration task.
+## Current supervised-paper capability status
+
+The current application branch adds the versioned
+`trading.paper_backtest.preflight@1.0.0` capability to the existing trusted
+Professor capability registry and plan executor. It requires a verified
+tenant principal, the `strategies:read` and `trading:paper` scopes, explicit
+bounded structured inputs, and a same-tenant candidate that the existing
+independent review repository reports as approved. The candidate digest is
+returned as provenance.
+
+This is a **preflight/validation boundary only**, not a completed paper run:
+
+- The result is labelled `supervised_paper_preflight`, `paper_only=true`, and
+  `execution_enabled=false`.
+- It does not request public market data, call the paper runner, initialize or
+  write the local SQLite paper ledger, enqueue work, or place orders.
+- The legacy paper ledger has no owner/tenant columns and remains local/test
+  only. No user-facing results are written to it.
+- There is no behavior-preserving mapping from the approved
+  `adaptive_regime_v1` candidate to the runner's EMA/ATR `StrategyConfig`.
+  The candidate does not specify the runner's ATR period/stop multiple,
+  numeric reward target, position risk, or allocation bounds, and the runner's
+  EMA-crossover behavior is not equivalent to the candidate's regime and
+  momentum rules. The capability therefore returns a blocked result rather
+  than inventing strategy or risk settings.
+- `instrument_name` is syntax-checked only. The current preflight does not
+  verify the pair against public Crypto.com Exchange spot metadata.
+- Strategy-review schema setup remains explicit; the app startup does not
+  initialize or migrate that schema. The repository has no user-facing
+  proposal/review route in this branch, so a reviewer workflow is not yet
+  available through the application UI.
+
+The approved candidate is loaded through `TenantStrategyReviewRepository`
+and `ProfessorPaperStrategyAdapter`; pending, rejected, and other-tenant
+candidates fail closed. The strategy/review schema is initialized only in
+isolated tests. The current plan executor may record its normal tenant-scoped
+plan and audit records when the global capability-execution flag is enabled;
+that does not enable orders or paper-ledger writes. The capability-execution
+flag defaults off and this change does not enable it. The chat API has its own
+conversation-only path, and a focused test verifies it does not call the
+capability runtime or enqueue work. This branch does not add or claim a
+repository-wide chat-only queue guard.
+
+Before a real paper simulation is considered, the project still needs an
+owner-reviewed candidate-management path, a safe approved-strategy-to-engine
+mapping including a versioned risk profile, verified public instrument
+metadata and data terms, and tenant-safe paper-result persistence. Any
+future simulation must be described as simulated; paper results do not
+establish profitability or predict future performance.

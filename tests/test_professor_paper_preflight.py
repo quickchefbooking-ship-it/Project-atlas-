@@ -197,26 +197,47 @@ def test_preflight_contract_requires_scoped_bounded_structured_inputs():
             definition.validate_input(invalid)
 
 
-def test_preflight_executes_only_for_approved_owned_candidate_and_never_runs_backtest(
+def test_preflight_returns_approved_candidate_without_market_or_ledger_side_effects(
     monkeypatch, tmp_path
 ):
     import atlas_trading.crypto_com_exchange_market_data as market_data
+    import atlas_trading.crypto_com_app_readonly as private_account
+    import atlas_trading.paper_ledger as paper_ledger
     import atlas_trading.paper_runner as paper_runner
 
     calls = []
+
+    def forbidden_call(name):
+        def fail(*args, **kwargs):
+            calls.append(name)
+            raise AssertionError(f"preflight must not call {name}")
+        return fail
+
+    monkeypatch.setattr(
+        market_data.CryptoComExchangePublicMarketData,
+        "list_spot_instruments",
+        forbidden_call("public_instrument_metadata"),
+    )
     monkeypatch.setattr(
         market_data.CryptoComExchangePublicMarketData,
         "fetch_completed_candles",
-        lambda *args, **kwargs: calls.append("market_data") or (_ for _ in ()).throw(
-            AssertionError("preflight must not fetch candles")
-        ),
+        forbidden_call("public_candles"),
+    )
+    monkeypatch.setattr(
+        private_account.CryptoComAppReadOnlyClient,
+        "_get",
+        forbidden_call("private_app_account_api"),
     )
     monkeypatch.setattr(
         paper_runner,
         "run_crypto_spot_paper_backtest",
-        lambda *args, **kwargs: calls.append("paper_runner") or (_ for _ in ()).throw(
-            AssertionError("preflight must not call the paper runner")
-        ),
+        forbidden_call("paper_runner"),
+    )
+    monkeypatch.setattr(
+        paper_ledger, "initialize_paper_ledger", forbidden_call("paper_ledger_init")
+    )
+    monkeypatch.setattr(
+        paper_ledger, "record_paper_backtest", forbidden_call("paper_ledger_write")
     )
 
     db_path = tmp_path / "tenant.sqlite"
@@ -255,12 +276,21 @@ def test_preflight_executes_only_for_approved_owned_candidate_and_never_runs_bac
     connection.close()
 
 
-def test_preflight_rejects_pending_cross_tenant_or_missing_context(tmp_path):
+def test_preflight_rejects_pending_rejected_cross_tenant_or_missing_context(tmp_path):
     connection = sqlite3.connect(tmp_path / "tenant.sqlite")
     connection.row_factory = sqlite3.Row
     initialize_tenant_strategy_review_schema(connection)
     owner = RequestPrincipal(ISSUER, "owner-a", "tenant-a", True, BASE_SCOPES)
     pending = TenantStrategyReviewRepository(connection, owner).propose(_candidate())
+    rejected = TenantStrategyReviewRepository(connection, owner).propose(_candidate())
+    reviewer = RequestPrincipal(
+        ISSUER, "reviewer-a", "tenant-a", True, BASE_SCOPES
+    )
+    TenantStrategyReviewRepository(connection, reviewer).review(
+        rejected.candidate_id,
+        decision="rejected",
+        rationale="Synthetic rejection fixture.",
+    )
     runtime = build_default_capability_runtime()
     payload = {
         "candidate_id": pending.candidate_id,
@@ -277,6 +307,24 @@ def test_preflight_rejects_pending_cross_tenant_or_missing_context(tmp_path):
             payload,
             context={"principal": owner, "connection": connection},
         )
+    with pytest.raises(CapabilityExecutionError):
+        runtime.execute(
+            PAPER_PREFLIGHT_CAPABILITY,
+            PAPER_PREFLIGHT_VERSION,
+            {**payload, "candidate_id": rejected.candidate_id},
+            context={"principal": owner, "connection": connection},
+        )
+    no_paper_scope = RequestPrincipal(
+        ISSUER, "owner-a", "tenant-a", True,
+        frozenset({"strategies:read"}),
+    )
+    with pytest.raises(CapabilityExecutionError):
+        runtime.execute(
+            PAPER_PREFLIGHT_CAPABILITY,
+            PAPER_PREFLIGHT_VERSION,
+            {**payload, "candidate_id": rejected.candidate_id},
+            context={"principal": no_paper_scope, "connection": connection},
+        )
     other_tenant = RequestPrincipal(ISSUER, "owner-b", "tenant-b", True, BASE_SCOPES)
     with pytest.raises(CapabilityExecutionError):
         runtime.execute(
@@ -284,6 +332,14 @@ def test_preflight_rejects_pending_cross_tenant_or_missing_context(tmp_path):
             PAPER_PREFLIGHT_VERSION,
             payload,
             context={"principal": other_tenant, "connection": connection},
+        )
+    other_owner = RequestPrincipal(ISSUER, "owner-b", "tenant-a", True, BASE_SCOPES)
+    with pytest.raises(CapabilityExecutionError):
+        runtime.execute(
+            PAPER_PREFLIGHT_CAPABILITY,
+            PAPER_PREFLIGHT_VERSION,
+            payload,
+            context={"principal": other_owner, "connection": connection},
         )
     with pytest.raises(CapabilityExecutionError):
         runtime.execute(PAPER_PREFLIGHT_CAPABILITY, PAPER_PREFLIGHT_VERSION, payload)

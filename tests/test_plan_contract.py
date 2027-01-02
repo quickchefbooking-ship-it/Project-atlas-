@@ -82,6 +82,47 @@ def test_step_timeout_and_budget_are_bounded():
         PlanStep("x", "capability", "objective", RiskClass.READ_ONLY, resource_budget=0)
 
 
+def test_structured_step_input_is_detached_immutable_json():
+    source = {"instrument": "BTC_USDT", "limits": {"count": 100}, "tags": ["paper"]}
+    item = PlanStep(
+        "paper",
+        "trading.paper_backtest.preflight",
+        "Validate a paper request",
+        RiskClass.READ_ONLY,
+        input_parameters=source,
+    )
+
+    source["instrument"] = "ETH_USDT"
+    source["limits"]["count"] = 1
+    source["tags"].append("changed")
+    assert item.input_payload() == {
+        "instrument": "BTC_USDT",
+        "limits": {"count": 100},
+        "tags": ["paper"],
+    }
+    with pytest.raises(TypeError):
+        item.input_parameters["instrument"] = "ETH_USDT"
+    with pytest.raises(PlanValidationError, match="finite JSON"):
+        PlanStep(
+            "bad",
+            "trading.paper_backtest.preflight",
+            "Reject non-finite values",
+            RiskClass.READ_ONLY,
+            input_parameters={"starting_cash": float("nan")},
+        )
+
+
+def test_structured_step_input_has_a_small_serialized_size_limit():
+    with pytest.raises(PlanValidationError, match="16-KiB"):
+        PlanStep(
+            "too-large",
+            "trading.paper_backtest.preflight",
+            "Reject oversized inputs",
+            RiskClass.READ_ONLY,
+            input_parameters={"value": "x" * (16 * 1024)},
+        )
+
+
 def test_plan_requires_acceptance_criteria():
     with pytest.raises(PlanValidationError, match="acceptance"):
         ProfessorPlan("p", "objective", (), (step("one"),))

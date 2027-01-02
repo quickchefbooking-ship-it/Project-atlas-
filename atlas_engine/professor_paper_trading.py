@@ -12,7 +12,7 @@ import time
 from typing import Any, Mapping
 
 from .capability_registry import CapabilityDefinition
-from .identity_policy import RequestPrincipal
+from .identity_policy import RequestPrincipal, authorize_tenant_resource
 from .professor_paper_strategy_adapter import (
     PAPER_TIMEFRAMES,
     ProfessorPaperStrategyAdapter,
@@ -129,6 +129,11 @@ def paper_strategy_preflight(
     connection = context.get("connection")
     if not isinstance(principal, RequestPrincipal):
         raise PermissionError("A verified request principal is required.")
+    authorize_tenant_resource(
+        principal,
+        principal.tenant_id,
+        {"strategies:read", "trading:paper"},
+    )
     if not isinstance(connection, sqlite3.Connection):
         raise RuntimeError("Tenant strategy review storage is unavailable.")
     if not _INSTRUMENT_RE.fullmatch(payload["instrument_name"]):

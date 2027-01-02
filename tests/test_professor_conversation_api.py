@@ -148,6 +148,35 @@ def test_two_turn_chat_passes_prior_messages_back_to_professor_and_verifies_audi
     assert payload["execution_enabled"] is False
 
 
+def test_chat_only_conversation_never_dispatches_or_enqueues_work(tmp_path):
+    client, _db_path = make_client(tmp_path)
+    capability_calls = []
+    queue_calls = []
+
+    class ExecutionSentinel:
+        def execute(self, *args, **kwargs):
+            capability_calls.append((args, kwargs))
+            raise AssertionError("conversation chat must not execute capabilities")
+
+    class QueueSentinel:
+        def enqueue(self, *args, **kwargs):
+            queue_calls.append((args, kwargs))
+            raise AssertionError("conversation chat must not enqueue work")
+
+    client.app.state.tenant_capability_runtime = ExecutionSentinel()
+    client.app.state.brain_queue = QueueSentinel()
+
+    response = client.post(
+        "/professor/conversation",
+        json={"message": "Explain the paper-only review boundary."},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["execution_enabled"] is False
+    assert capability_calls == []
+    assert queue_calls == []
+
+
 
 def test_long_conversation_trims_history_to_professor_message_budget(tmp_path):
     client, db_path = make_client(tmp_path)
